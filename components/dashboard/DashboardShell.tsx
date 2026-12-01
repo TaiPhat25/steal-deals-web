@@ -19,10 +19,7 @@ type IconName =
   | "products"
   | "orders"
   | "reviews"
-  | "settings"
-  | "inbox"
-  | "language"
-  | "notifications";
+  | "settings";
 
 type NavItem = {
   label: string;
@@ -32,7 +29,7 @@ type NavItem = {
 
 const navigation: Record<
   DashboardRole,
-  { brand: string; items: NavItem[]; communications: NavItem[] }
+  { brand: string; items: NavItem[] }
 > = {
   admin: {
     brand: `${BRAND_NAME} Admin`,
@@ -43,9 +40,8 @@ const navigation: Record<
       { label: "Admin Management", href: "/admin/admins", icon: "users" },
       { label: "Food Categories", href: "/admin/categories", icon: "categories" },
       { label: "Category Requests", href: "/admin/category-requests", icon: "requests" },
-      { label: "Support & Reports", href: "/admin/support", icon: "support" },
+      { label: "Reported Reviews", href: "/admin/support", icon: "support" },
     ],
-    communications: [],
   },
   seller: {
     brand: `${BRAND_NAME} Seller`,
@@ -56,9 +52,6 @@ const navigation: Record<
       { label: "Store Reviews", href: "/seller/store-reviews", icon: "reviews" },
       { label: "Category Requests", href: "/seller/category-requests", icon: "requests" },
       { label: "Store Profile", href: "/seller/settings", icon: "settings" },
-    ],
-    communications: [
-      { label: "Inbox & Chats", href: "/seller/inbox", icon: "inbox" },
     ],
   },
 };
@@ -80,9 +73,6 @@ const iconPaths: Record<IconName, string> = {
     "M4 5h16v11H8l-4 4V5zM12 8l1.1 2.3 2.5.3-1.8 1.7.4 2.5L12 13.6l-2.2 1.2.4-2.5-1.8-1.7 2.5-.3L12 8z",
   settings:
     "M12 15.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7M19.4 15a1.7 1.7 0 0 0 .34 1.88l.06.06-2.83 2.83-.06-.06a1.7 1.7 0 0 0-1.88-.34 1.7 1.7 0 0 0-1.03 1.56V21h-4v-.08a1.7 1.7 0 0 0-1.03-1.56 1.7 1.7 0 0 0-1.88.34l-.06.06-2.83-2.83.06-.06A1.7 1.7 0 0 0 4.6 15 1.7 1.7 0 0 0 3.08 14H3v-4h.08A1.7 1.7 0 0 0 4.6 9a1.7 1.7 0 0 0-.34-1.88l-.06-.06 2.83-2.83.06.06A1.7 1.7 0 0 0 8.97 4.6 1.7 1.7 0 0 0 10 3.08V3h4v.08a1.7 1.7 0 0 0 1.03 1.56 1.7 1.7 0 0 0 1.88-.34l.06-.06 2.83 2.83-.06.06A1.7 1.7 0 0 0 19.4 9 1.7 1.7 0 0 0 20.92 10H21v4h-.08A1.7 1.7 0 0 0 19.4 15",
-  inbox: "M4 5h16v12H8l-4 4zM8 9h8M8 13h5",
-  language: "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18M3 12h18M12 3c2.3 2.5 3.5 5.5 3.5 9s-1.2 6.5-3.5 9M12 3c-2.3 2.5-3.5 5.5-3.5 9s1.2 6.5 3.5 9",
-  notifications: "M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4",
 };
 
 function Icon({ name, className = "size-5.5" }: { name: IconName; className?: string }) {
@@ -169,14 +159,6 @@ function Sidebar({
           className="dashboard-scrollbar flex-1 space-y-1.5 overflow-y-auto p-4 pb-10"
         >
           {config.items.map(renderItem)}
-          {config.communications.length > 0 && (
-            <>
-              <p className="px-4 pb-1 pt-5 text-xs font-semibold uppercase tracking-wider text-warning-light">
-                Communications
-              </p>
-              {config.communications.map(renderItem)}
-            </>
-          )}
         </nav>
       </aside>
     </>
@@ -192,13 +174,9 @@ function Header({
 }) {
   const { currentUser, isLoading, logout } = useAuth();
   const displayName = currentUser?.name || "Account";
-  const [openMenu, setOpenMenu] = useState<"notifications" | "profile" | null>(
-    null,
-  );
+  const [profileOpen, setProfileOpen] = useState(false);
   const seller = role === "seller";
   const roleLabel = seller ? "Store Owner" : currentUser?.roles.includes("SuperAdmin") ? "Super Admin" : "Admin";
-  const toggle = (menu: NonNullable<typeof openMenu>) =>
-    setOpenMenu((current) => (current === menu ? null : menu));
   const handleLogout = async () => {
     try {
       await logout();
@@ -223,55 +201,12 @@ function Header({
       </div>
 
       <div className="flex items-center gap-2 sm:gap-4">
-        <div aria-label="Current language: English" className="flex items-center gap-1.5 px-2 py-1 text-sm">
-          <Icon className="size-4.5" name="language" />
-          <span className="hidden sm:inline">English</span>
-        </div>
-
-        {seller && (
-          <Link
-            aria-label="Open inbox, 5 unread messages"
-            className="relative flex size-9 items-center justify-center rounded-full hover:bg-gray-100 focus-visible:ring-2 focus-visible:ring-primary"
-            href="/seller/inbox"
-          >
-            <Icon className="size-5" name="inbox" />
-            <span className="absolute right-0 top-0 flex size-4 items-center justify-center rounded-full bg-warning text-[10px] font-bold">
-              5
-            </span>
-          </Link>
-        )}
-
         <div className="relative">
           <button
-            aria-expanded={openMenu === "notifications"}
-            aria-label="Show notifications"
-            className="relative flex size-9 items-center justify-center rounded-full hover:bg-gray-100 focus-visible:ring-2 focus-visible:ring-primary"
-            onClick={() => toggle("notifications")}
-            type="button"
-          >
-            <Icon className="size-5" name="notifications" />
-            <span className="absolute right-0 top-0 flex size-4 items-center justify-center rounded-full bg-error text-[10px] font-bold text-white">
-              8
-            </span>
-          </button>
-          {openMenu === "notifications" && (
-            <div className="absolute right-0 z-50 mt-2 w-72 rounded-lg border border-gray-100 bg-white shadow-lg">
-              <p className="border-b border-gray-100 px-4 py-2 text-sm font-semibold">
-                Notifications
-              </p>
-              <p className="px-4 py-4 text-center text-xs text-gray-500">
-                No new notifications
-              </p>
-            </div>
-          )}
-        </div>
-
-        <div className="relative">
-          <button
-            aria-expanded={openMenu === "profile"}
+            aria-expanded={profileOpen}
             aria-label="Open account menu"
             className="flex items-center gap-2 rounded-lg p-1 text-sm hover:bg-gray-50 focus-visible:ring-2 focus-visible:ring-primary"
-            onClick={() => toggle("profile")}
+            onClick={() => setProfileOpen((current) => !current)}
             type="button"
           >
             <Avatar name={displayName} size="sm" />
@@ -281,7 +216,7 @@ function Header({
             </span>
             <span aria-hidden="true">⌄</span>
           </button>
-          {openMenu === "profile" && (
+          {profileOpen && (
             <div className="absolute right-0 z-50 mt-2 w-48 rounded-lg border border-gray-100 bg-white p-1 text-sm shadow-lg">
               {seller && (
                 <>

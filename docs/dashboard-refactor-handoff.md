@@ -43,7 +43,6 @@ Seller pages share client data boundaries through `SellerDemoProvider.tsx` or di
   - Displays suggestion history and review status via `GET /api/category-suggestions/me`.
   - Modal form for request submission and details modal to view admin feedback.
 - `/seller/settings`: Store profile editing via `GET /api/stores/me` and `PUT /api/stores/{id}`.
-- `/seller/inbox`: Asynchronous customer and order messaging prototype.
 
 ---
 

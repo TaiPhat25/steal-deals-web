@@ -17,7 +17,7 @@ const provided = (value?: string | null) => value?.trim() || "Not provided";
 
 export default function SellerOrderDetails({ orderId }: { orderId: string | null }) {
   const { accessToken } = useAuth();
-  const { orders, setOrders, ordersLoading, ordersDemoReason, retryApi } = useSellerDemo();
+  const { setOrders, ordersLoading } = useSellerDemo();
   const [loadedOrder, setLoadedOrder] = useState<OrderResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
@@ -28,8 +28,7 @@ export default function SellerOrderDetails({ orderId }: { orderId: string | null
   const [error, setError] = useState("");
   const submitting = useRef(false);
   const requestScope = useRef<{ accessToken: string | null; orderId: string | null } | null>(null);
-  const demoOrder = orders.find((item) => item.id === orderId);
-  const order = ordersDemoReason ? demoOrder : loadedOrder?.id === orderId ? loadedOrder : null;
+  const order = loadedOrder?.id === orderId ? loadedOrder : null;
 
   const mergeOrder = useCallback((updated: OrderResponse) => {
     setOrders((items) => items.some((item) => item.id === updated.id)
@@ -67,10 +66,6 @@ export default function SellerOrderDetails({ orderId }: { orderId: string | null
     let active = true;
     const timeout = window.setTimeout(() => {
       setLoadError("");
-      if (ordersDemoReason) {
-        setLoading(false);
-        return;
-      }
       if (!orderId || !accessToken) {
         setLoadError(orderId ? "A seller session is required to view this order." : "No order was selected.");
         setLoading(false);
@@ -92,21 +87,18 @@ export default function SellerOrderDetails({ orderId }: { orderId: string | null
       active = false;
       window.clearTimeout(timeout);
     };
-  }, [accessToken, orderId, ordersLoading, ordersDemoReason, reloadVersion, commitOrder]);
+  }, [accessToken, orderId, ordersLoading, reloadVersion, commitOrder]);
 
   function refreshOrder() {
     if (submitting.current) return;
     setConfirmNoShow(false);
     setError("");
-    if (ordersDemoReason) retryApi();
-    else {
-      setLoading(true);
-      setReloadVersion((version) => version + 1);
-    }
+    setLoading(true);
+    setReloadVersion((version) => version + 1);
   }
 
   async function confirmCollectionMissed() {
-    if (submitting.current || !order || !accessToken || ordersDemoReason || order.canMarkNoShow !== true) return;
+    if (submitting.current || !order || !accessToken || order.canMarkNoShow !== true) return;
     const scope = requestScope.current;
     if (!scope) return;
     const isCurrent = () => requestScope.current === scope;
@@ -162,14 +154,13 @@ export default function SellerOrderDetails({ orderId }: { orderId: string | null
     );
   }
 
-  const canMarkNoShow = !ordersDemoReason && order.canMarkNoShow === true;
+  const canMarkNoShow = order.canMarkNoShow === true;
   const statusLabel = order.status === "NoShow" ? "No show" : order.status;
 
   return (
     <>
       {toast && <DashboardToast key={toast}>{toast}</DashboardToast>}
       <div className="space-y-6">
-        {ordersDemoReason && <div role="status" className="rounded-xl bg-warning/10 px-4 py-3 text-sm"><strong>Demo data active.</strong> {ordersDemoReason} NoShow actions are unavailable for demo orders.</div>}
         <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
           <div><Link href="/seller/orders" className="text-sm font-semibold text-primary hover:underline">← Back to orders</Link><h1 className="mt-2 text-xl font-bold">Order #{order.id.slice(0, 8)}</h1></div>
           <div className="flex flex-wrap gap-3">
@@ -180,7 +171,7 @@ export default function SellerOrderDetails({ orderId }: { orderId: string | null
         {error && !confirmNoShow && <div role="alert" className="rounded-xl bg-error-alpha-16 px-4 py-3 text-sm text-error-dark">{error}</div>}
         {order.status === "NoShow" ? (
           <p className="rounded-xl bg-warning/10 px-4 py-3 text-sm">This paid order was marked as not collected. Marking NoShow does not automatically refund the payment.</p>
-        ) : !canMarkNoShow && order.noShowIneligibleReason && !ordersDemoReason ? (
+        ) : !canMarkNoShow && order.noShowIneligibleReason ? (
           <p className="rounded-xl bg-gray-100 px-4 py-3 text-sm text-light-secondary-text">{order.noShowIneligibleReason} Refresh the order to check its current eligibility.</p>
         ) : null}
         <div className="grid gap-6 lg:grid-cols-[1fr_340px]">

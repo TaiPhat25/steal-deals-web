@@ -5,22 +5,38 @@ import { useRouter } from "next/navigation";
 import { useAuth } from "@/components/auth/AuthProvider";
 
 export default function RequireAuth({
+  allowedRoles,
   children,
   loginPath = "/login",
+  unauthorizedPath = "/",
 }: {
+  allowedRoles?: string[];
   children: React.ReactNode;
   loginPath?: string;
+  unauthorizedPath?: string;
 }) {
   const router = useRouter();
-  const { isAuthenticated, isInitialized } = useAuth();
+  const { currentUser, isAuthenticated, isInitialized } = useAuth();
+  const hasRequiredRole =
+    !allowedRoles?.length ||
+    Boolean(
+      currentUser?.roles?.some((role) =>
+        allowedRoles.some((allowed) => allowed.toLowerCase() === role.toLowerCase()),
+      ),
+    );
 
   useEffect(() => {
-    if (isInitialized && !isAuthenticated) {
+    if (!isInitialized) return;
+    if (!isAuthenticated) {
       router.replace(loginPath);
+      return;
     }
-  }, [isAuthenticated, isInitialized, loginPath, router]);
+    if (!hasRequiredRole) {
+      router.replace(unauthorizedPath);
+    }
+  }, [hasRequiredRole, isAuthenticated, isInitialized, loginPath, router, unauthorizedPath]);
 
-  if (!isInitialized || !isAuthenticated) {
+  if (!isInitialized || !isAuthenticated || !hasRequiredRole) {
     return null;
   }
 

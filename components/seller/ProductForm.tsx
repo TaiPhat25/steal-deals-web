@@ -67,8 +67,9 @@ export default function ProductForm({
   const [imageName, setImageName] = useState(initial?.imageName ?? "");
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [objectUrl, setObjectUrl] = useState<string>("");
+  const [imageRemoved, setImageRemoved] = useState(false);
   const [fileError, setFileError] = useState("");
-  const previewUrl = objectUrl || initial?.imageUrl || "";
+  const previewUrl = objectUrl || (imageRemoved ? "" : initial?.imageUrl || "");
   const [categoryId, setCategoryId] = useState(initial?.categories[0]?.id ?? "");
   const [categories, setCategories] = useState<CategoryResponse[]>([]);
   const [categoriesLoading, setCategoriesLoading] = useState(true);
@@ -113,6 +114,7 @@ export default function ProductForm({
     const newUrl = URL.createObjectURL(file);
     setObjectUrl(newUrl);
     setSelectedFile(file);
+    setImageRemoved(false);
     setImageName(file.name);
   }
 
@@ -120,6 +122,7 @@ export default function ProductForm({
     if (objectUrl) URL.revokeObjectURL(objectUrl);
     setObjectUrl("");
     setSelectedFile(null);
+    setImageRemoved(true);
     setImageName("");
     setFileError("");
   }
@@ -184,7 +187,7 @@ export default function ProductForm({
         status: String(data.get("status")) as BagStatus,
         categoryIds: [String(data.get("categoryId"))],
         image: selectedFile ?? null,
-        imageUrl: previewUrl || initial?.imageUrl || null,
+        imageUrl: selectedFile || imageRemoved ? null : initial?.imageUrl || null,
         ...(imageName ? { imageName } : {}),
       });
     } catch (caught) {

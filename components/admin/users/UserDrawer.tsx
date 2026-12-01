@@ -19,11 +19,6 @@ import {
   updateAdmin,
   updateAdminUser,
 } from "@/lib/api/admin";
-import {
-  createDemoAdminUser,
-  getDemoAdminUser,
-  updateDemoAdminUser,
-} from "@/lib/api/admin-demo";
 
 const USER_ROLES: UserRole[] = ["Customer", "Seller"];
 const ADMIN_ROLES: AdminRole[] = ["Admin", "SuperAdmin"];
@@ -33,7 +28,6 @@ type UserDrawerProps = {
   userId?: string;
   accessToken: string;
   adminAccounts: boolean;
-  demoMode: boolean;
   currentAdminId: string;
   initialRole?: UserRole;
   onClose: () => void;
@@ -49,7 +43,6 @@ export default function UserDrawer({
   userId,
   accessToken,
   adminAccounts,
-  demoMode,
   currentAdminId,
   initialRole,
   onClose,
@@ -90,9 +83,7 @@ export default function UserDrawer({
     const timeout = window.setTimeout(() => {
       setLoading(true);
       setError(null);
-      void (demoMode
-        ? Promise.resolve().then(() => getDemoAdminUser(userId))
-        : adminAccounts ? getAdmin(accessToken, userId) : getAdminUser(accessToken, userId))
+      void (adminAccounts ? getAdmin(accessToken, userId) : getAdminUser(accessToken, userId))
       .then((user) => {
         if (!active) return;
         setDetail(user);
@@ -113,7 +104,7 @@ export default function UserDrawer({
       active = false;
       window.clearTimeout(timeout);
     };
-  }, [accessToken, adminAccounts, demoMode, mode, roleOptions, userId]);
+  }, [accessToken, adminAccounts, mode, roleOptions, userId]);
 
   function toggleRole(role: AccountRole) {
     if (isSelf && detail?.roles.includes(role)) return;
@@ -152,9 +143,7 @@ export default function UserDrawer({
           roles,
           ...(normalizedPhone ? { phone: normalizedPhone } : {}),
         };
-        if (demoMode) {
-          createDemoAdminUser(request as AdminCreateUserRequest | CreateAdminRequest);
-        } else if (adminAccounts) {
+        if (adminAccounts) {
           await createAdmin(accessToken, request as CreateAdminRequest);
         } else {
           await createAdminUser(accessToken, request as AdminCreateUserRequest);
@@ -169,9 +158,7 @@ export default function UserDrawer({
           roles,
           ...(adminAccounts && password ? { password } : {}),
         };
-        if (demoMode) {
-          updateDemoAdminUser(userId, request as AdminUpdateUserRequest | UpdateAdminRequest);
-        } else if (adminAccounts) {
+        if (adminAccounts) {
           await updateAdmin(accessToken, userId, request as UpdateAdminRequest);
         } else {
           await updateAdminUser(accessToken, userId, request as AdminUpdateUserRequest);

@@ -7,12 +7,6 @@ import UserDrawer from "@/components/admin/users/UserDrawer";
 import DeleteUserDialog from "@/components/admin/users/DeleteUserDialog";
 import { Avatar, DashboardButton, DashboardCard, StatusBadge } from "@/components/dashboard/ui";
 import { deleteAdmin, deleteAdminUser, listAdmins, listAdminUsers } from "@/lib/api/admin";
-import {
-  deleteDemoAdminUser,
-  DEMO_CURRENT_ADMIN_ID,
-  isApiUnavailable,
-  listDemoAdminUsers,
-} from "@/lib/api/admin-demo";
 import { ApiClientError } from "@/lib/api/client";
 import type {
   AccountRole,
@@ -66,7 +60,7 @@ function loadErrorMessage(error: unknown, adminAccounts: boolean) {
 
 export default function AdminUsersPage({
   adminAccounts = false,
-  basePath = "/admin/users",
+  basePath = "/admin/buyers",
   baseQuery = "",
   fixedRole,
   title = "User accounts",
@@ -88,8 +82,6 @@ export default function AdminUsersPage({
   const [deleteError, setDeleteError] = useState<string | null>(null);
   const [toast, setToast] = useState<string | null>(null);
   const [currentAdminId, setCurrentAdminId] = useState("");
-  const [demoMode, setDemoMode] = useState(false);
-  const effectiveCurrentAdminId = demoMode ? DEMO_CURRENT_ADMIN_ID : currentAdminId;
   const roles: AccountRole[] = adminAccounts ? ADMIN_ROLES : USER_ROLES;
   const accountLabel = adminAccounts ? "admin" : "user";
 
@@ -136,8 +128,7 @@ export default function AdminUsersPage({
   }, [search, searchInput, updateQuery]);
 
   useEffect(() => {
-    if (!isInitialized) return;
-    if (demoMode || !accessToken) return;
+    if (!isInitialized || !accessToken) return;
     let active = true;
     const timeout = window.setTimeout(() => {
       void getCurrentUser()
@@ -152,7 +143,7 @@ export default function AdminUsersPage({
       active = false;
       window.clearTimeout(timeout);
     };
-  }, [accessToken, demoMode, getCurrentUser, isInitialized]);
+  }, [accessToken, getCurrentUser, isInitialized]);
 
   useEffect(() => {
     if (!isInitialized) return;
@@ -164,8 +155,6 @@ export default function AdminUsersPage({
     if (search) apiQuery.set("searchTerm", search);
     if (role) apiQuery.set("role", role);
     if (status) apiQuery.set("accountStatus", status);
-    const demoQuery = new URLSearchParams(apiQuery);
-    if (adminAccounts) demoQuery.set("accountType", "admin");
 
     const timeout = window.setTimeout(() => {
       setLoading(true);
@@ -177,35 +166,25 @@ export default function AdminUsersPage({
         }
         setResult(data);
       };
-      if (demoMode) {
-        acceptResult(listDemoAdminUsers(demoQuery));
-        setLoading(false);
-        return;
-      }
       void (adminAccounts ? listAdmins : listAdminUsers)(accessToken ?? "", apiQuery)
-      .then((data) => {
-        if (!active) return;
-        acceptResult(data);
-      })
-      .catch((error) => {
-        if (!active) return;
-        if (isApiUnavailable(error)) {
-          setDemoMode(true);
-          acceptResult(listDemoAdminUsers(demoQuery));
-        } else {
+        .then((data) => {
+          if (!active) return;
+          acceptResult(data);
+        })
+        .catch((error) => {
+          if (!active) return;
           setLoadError(loadErrorMessage(error, adminAccounts));
-        }
-      })
-      .finally(() => {
-        if (active) setLoading(false);
-      });
+        })
+        .finally(() => {
+          if (active) setLoading(false);
+        });
     }, 0);
 
     return () => {
       active = false;
       window.clearTimeout(timeout);
     };
-  }, [accessToken, adminAccounts, demoMode, isInitialized, page, pageSize, reloadVersion, role, search, status, updateQuery]);
+  }, [accessToken, adminAccounts, isInitialized, page, pageSize, reloadVersion, role, search, status, updateQuery]);
 
   useEffect(() => {
     if (!toast) return;
@@ -264,15 +243,11 @@ export default function AdminUsersPage({
   }, [deleting]);
 
   async function confirmDelete() {
-    if (!deleteTarget || deleteTarget.id === effectiveCurrentAdminId || !demoMode && !accessToken) return;
+    if (!deleteTarget || deleteTarget.id === currentAdminId || !accessToken) return;
     setDeleting(true);
     setDeleteError(null);
     try {
-      if (demoMode) {
-        deleteDemoAdminUser(deleteTarget.id);
-      } else {
-        await (adminAccounts ? deleteAdmin : deleteAdminUser)(accessToken!, deleteTarget.id);
-      }
+      await (adminAccounts ? deleteAdmin : deleteAdminUser)(accessToken, deleteTarget.id);
       setToast(`${deleteTarget.fullName} was deleted.`);
       setDeleteTarget(null);
       if ((result?.items.length ?? 0) === 1 && page > 1) {
@@ -351,13 +326,6 @@ export default function AdminUsersPage({
           </div>
         </div>
 
-        {demoMode && (
-          <div className="flex flex-col gap-3 border-t border-warning/30 bg-warning/10 px-4 py-3 text-sm sm:flex-row sm:items-center sm:justify-between sm:px-6" role="status">
-            <p><strong>Demo data active.</strong> Identity Service is unreachable; changes stay in memory and reset on refresh.</p>
-            <button type="button" onClick={() => { setDemoMode(false); setResult(null); setReloadVersion((version) => version + 1); }} className="h-8 shrink-0 rounded-full px-3 font-semibold text-warning-dark hover:bg-warning/15">Retry API</button>
-          </div>
-        )}
-
         {loadError ? (
           <div className="border-t border-gray-500/20 px-4 py-14 text-center">
             <div className="mx-auto size-11 rounded-full bg-error-alpha-16 text-error-dark flex items-center justify-center font-bold" aria-hidden="true">!</div>
@@ -393,7 +361,7 @@ export default function AdminUsersPage({
               </thead>
               <tbody>
                 {result?.items.map((user, index) => {
-                  const isCurrentAdmin = adminAccounts && user.id === effectiveCurrentAdminId;
+                  const isCurrentAdmin = adminAccounts && user.id === currentAdminId;
                   return (
                     <tr key={user.id} className="border-b last:border-0 border-gray-500/20 hover:bg-gray-50/50">
                       <td className="px-3 py-3.5 pl-5 whitespace-nowrap text-light-secondary-text">{(currentPage - 1) * pageSize + index + 1}</td>
@@ -466,14 +434,13 @@ export default function AdminUsersPage({
         )}
       </DashboardCard>
 
-      {drawer && (accessToken || demoMode) && (
+      {drawer && accessToken && (
         <UserDrawer
           mode={drawer.mode}
           userId={drawer.userId}
-          accessToken={accessToken ?? ""}
+          accessToken={accessToken}
           adminAccounts={adminAccounts}
-          demoMode={demoMode}
-          currentAdminId={adminAccounts ? effectiveCurrentAdminId : ""}
+          currentAdminId={adminAccounts ? currentAdminId : ""}
           initialRole={fixedRole}
           onClose={closeDrawer}
           onSaved={handleSaved}
