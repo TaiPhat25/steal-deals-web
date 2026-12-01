@@ -142,6 +142,28 @@ export const CURRENT_ORDER_STATUSES = [
   "Cancelled",
 ] as const;
 
+export type AdminOrderStatisticsPeriod = "day" | "month" | "all";
+
+export type AdminOrderStatusCounts = {
+  pending: number;
+  confirmed: number;
+  noShow: number;
+  cancelled: number;
+  inventoryReservationFailed: number;
+  paymentFailed: number;
+};
+
+export type AdminOrderStatisticsResponse = {
+  period: AdminOrderStatisticsPeriod;
+  fromUtc: string | null;
+  toUtc: string | null;
+  confirmedOrderValue: number;
+  totalOrders: number;
+  activeCustomers: number;
+  activeStores: number;
+  statusCounts: AdminOrderStatusCounts;
+};
+
 export type CategorySuggestionStatus =
   | "Pending"
   | "Approved"
