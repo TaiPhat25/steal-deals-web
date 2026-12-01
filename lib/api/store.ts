@@ -621,6 +621,14 @@ export function createCategorySuggestion(
   );
 }
 
+export function listAllCategorySuggestions(accessToken: string) {
+  return apiRequest<CategorySuggestionResponse[]>(
+    "/api/store/category-suggestions",
+    { method: "GET", headers: bearer(accessToken) },
+    storeApiBaseUrl(),
+  );
+}
+
 export function listPendingCategorySuggestions(accessToken: string) {
   return apiRequest<CategorySuggestionResponse[]>(
     "/api/store/category-suggestions/pending",

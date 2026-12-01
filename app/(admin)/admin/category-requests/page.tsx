@@ -10,7 +10,7 @@ import {
   StatusBadge,
 } from "@/components/dashboard/ui";
 import { DashboardDialog, DashboardToast, DialogActions } from "@/components/dashboard/Dialog";
-import { listPendingCategorySuggestions, reviewCategorySuggestion } from "@/lib/api/store";
+import { listAllCategorySuggestions, reviewCategorySuggestion } from "@/lib/api/store";
 import type { CategorySuggestionResponse } from "@/lib/api/dashboard-types";
 
 const INITIAL_PENDING_SUGGESTIONS: CategorySuggestionResponse[] = [
@@ -103,7 +103,7 @@ export default function AdminCategoryRequests() {
         return;
       }
 
-      void listPendingCategorySuggestions(accessToken)
+      void listAllCategorySuggestions(accessToken)
         .then((items) => {
           if (!active) return;
           setSuggestions(items);
@@ -263,11 +263,11 @@ export default function AdminCategoryRequests() {
             <p className="mt-1 text-2xl font-bold">{uniqueStoresCount}</p>
           </DashboardCard>
           <DashboardCard className="p-4 sm:p-5">
-            <p className="text-sm text-light-secondary-text">Approved (Session)</p>
+            <p className="text-sm text-light-secondary-text">Approved</p>
             <p className="mt-1 text-2xl font-bold text-success-dark">{approvedCount}</p>
           </DashboardCard>
           <DashboardCard className="p-4 sm:p-5">
-            <p className="text-sm text-light-secondary-text">Rejected (Session)</p>
+            <p className="text-sm text-light-secondary-text">Rejected</p>
             <p className="mt-1 text-2xl font-bold text-error-dark">{rejectedCount}</p>
           </DashboardCard>
         </div>
