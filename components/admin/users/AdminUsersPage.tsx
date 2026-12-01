@@ -66,7 +66,7 @@ function loadErrorMessage(error: unknown, adminAccounts: boolean) {
 
 export default function AdminUsersPage({
   adminAccounts = false,
-  basePath = "/admin/users",
+  basePath = "/admin/buyers",
   baseQuery = "",
   fixedRole,
   title = "User accounts",

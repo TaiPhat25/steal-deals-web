@@ -567,6 +567,17 @@ export function updateStore(
   );
 }
 
+export function uploadStoreAvatar(accessToken: string, file: File) {
+  const formData = new FormData();
+  formData.append("file", file);
+
+  return apiRequest<StoreProfileResponse>(
+    "/api/store/stores/me/avatar",
+    { method: "POST", headers: bearer(accessToken), body: formData },
+    storeApiBaseUrl(),
+  );
+}
+
 export function verifyStore(accessToken: string, id: string) {
   return apiRequest<null>(
     `/api/store/stores/${encodeURIComponent(id)}/verify`,

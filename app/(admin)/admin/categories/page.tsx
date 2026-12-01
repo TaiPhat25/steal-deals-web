@@ -90,20 +90,32 @@ export default function AdminCategories() {
       return;
     }
     if (editing === "new") {
-      if (!accessToken) {
-        setToast("Sign in as an admin before creating a category.");
-        return;
-      }
-      setSubmitting(true);
-      try {
-        const category = await createCategory(accessToken, { name, slug, iconUrl });
+      if (demoReason) {
+        const category = {
+          id: `demo-category-${Date.now()}`,
+          name,
+          slug,
+          iconUrl,
+          isActive: true,
+        };
         setCategories((items) => [category, ...items]);
         setToast(`${name} was created.`);
-      } catch (caught) {
-        setToast(caught instanceof Error ? caught.message : "Unable to create this category.");
-        return;
-      } finally {
-        setSubmitting(false);
+      } else {
+        if (!accessToken) {
+          setToast("Sign in as an admin before creating a category.");
+          return;
+        }
+        setSubmitting(true);
+        try {
+          const category = await createCategory(accessToken, { name, slug, iconUrl });
+          setCategories((items) => [category, ...items]);
+          setToast(`${name} was created.`);
+        } catch (caught) {
+          setToast(caught instanceof Error ? caught.message : "Unable to create this category.");
+          return;
+        } finally {
+          setSubmitting(false);
+        }
       }
     } else if (editing) {
       const isActive = data.get("isActive") === "on";

@@ -28,7 +28,7 @@ export default function SellerRootLayout({
       </head>
       <body className="min-h-screen antialiased">
         <AuthProvider>
-          <RequireAuth loginPath="/login">
+          <RequireAuth allowedRoles={["Seller"]} loginPath="/login">
             <SellerDemoProvider>
               <DashboardShell role="seller">{children}</DashboardShell>
             </SellerDemoProvider>

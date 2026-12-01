@@ -47,8 +47,6 @@ export type StoreSettings = StoreProfileResponse & {
   bankAccount: string;
   licenseUrl: string;
   operatingHours: OperatingHour[];
-  avatarImageName?: string;
-  coverImageName?: string;
 };
 
 export const DEMO_CATEGORIES: CategoryResponse[] = [

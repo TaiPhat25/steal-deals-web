@@ -2,11 +2,12 @@ import type { Metadata } from "next";
 import AuthProvider from "@/components/auth/AuthProvider";
 import RequireAuth from "@/components/auth/RequireAuth";
 import DashboardShell from "@/components/dashboard/DashboardShell";
+import { BRAND_NAME, withBrandTitle } from "@/lib/brand";
 import "../dashboard.css";
 
 export const metadata: Metadata = {
-  title: "Dashboard | Sellzy - Admin Dashboard",
-  description: "Sellzy Admin Dashboard overview.",
+  title: withBrandTitle("Admin Dashboard"),
+  description: `${BRAND_NAME} Admin Dashboard`,
 };
 
 export default function AdminRootLayout({
