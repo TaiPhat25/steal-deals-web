@@ -11,14 +11,6 @@ import { listPendingStores, listStores, rejectPendingStore, toggleStoreActive, v
 
 type SellerTab = "accounts" | "stores" | "applications";
 
-const INITIAL_STORES: StoreProfileResponse[] = [
-  { id: "20000000-0000-0000-0000-000000000001", ownerId: "70000000-0000-0000-0000-000000000001", name: "Daily Basket", description: "Short-date groceries and fresh essentials.", address: "18 Nguyen Hue, District 1, Ho Chi Minh City", latitude: 10.7731, longitude: 106.703, avatarUrl: null, phone: "+84 28 3822 1234", ratingScore: 4.8, isVerify: true, isActive: true, createdAt: "2026-01-12T08:00:00+07:00" },
-  { id: "20000000-0000-0000-0000-000000000002", ownerId: "70000000-0000-0000-0000-000000000002", name: "Fresh Corner", description: "Produce rescue bags packed every evening.", address: "42 Le Loi, District 1, Ho Chi Minh City", latitude: 10.7726, longitude: 106.698, avatarUrl: null, phone: "+84 28 3822 1235", ratingScore: 4.4, isVerify: true, isActive: true, createdAt: "2026-02-03T08:00:00+07:00" },
-  { id: "20000000-0000-0000-0000-000000000003", ownerId: "70000000-0000-0000-0000-000000000003", name: "Sunrise Bakery", description: "Breads and pastries from the day’s bake.", address: "90 Pasteur, District 3, Ho Chi Minh City", latitude: 10.7796, longitude: 106.695, avatarUrl: null, phone: "+84 28 3822 1236", ratingScore: 4.9, isVerify: true, isActive: true, createdAt: "2026-02-18T08:00:00+07:00" },
-  { id: "20000000-0000-0000-0000-000000000004", ownerId: "70000000-0000-0000-0000-000000000004", name: "Meal Box", description: null, address: "11 Vo Van Tan, District 3, Ho Chi Minh City", latitude: 10.7769, longitude: 106.692, avatarUrl: null, phone: null, ratingScore: 3.8, isVerify: false, isActive: false, createdAt: "2026-03-07T08:00:00+07:00" },
-  { id: "20000000-0000-0000-0000-000000000005", ownerId: "70000000-0000-0000-0000-000000000005", name: "Sweet Again", description: "Desserts and café treats.", address: "5 Phan Xich Long, Phu Nhuan, Ho Chi Minh City", latitude: 10.798, longitude: 106.686, avatarUrl: null, phone: "+84 28 3822 1238", ratingScore: 4.6, isVerify: false, isActive: true, createdAt: "2026-04-11T08:00:00+07:00" },
-];
-
 const PAGE_SIZE = 4;
 const date = (value: string) => new Intl.DateTimeFormat("en", { dateStyle: "medium" }).format(new Date(value));
 
@@ -31,7 +23,7 @@ export default function AdminSellers({
   const router = useRouter();
   const { accessToken, isInitialized } = useAuth();
   const [tab, setTab] = useState<SellerTab>(requestedTab === "stores" || requestedTab === "applications" ? requestedTab : "accounts");
-  const [stores, setStores] = useState(INITIAL_STORES);
+  const [stores, setStores] = useState<StoreProfileResponse[]>([]);
   const [pendingStores, setPendingStores] = useState<PendingStoreResponse[]>([]);
   const [search, setSearch] = useState("");
   const [status, setStatus] = useState("");
@@ -40,7 +32,6 @@ export default function AdminSellers({
   const [activePendingStore, setActivePendingStore] = useState<PendingStoreResponse | null>(null);
   const [toast, setToast] = useState("");
   const [storesLoading, setStoresLoading] = useState(true);
-  const [storesDemoReason, setStoresDemoReason] = useState("");
   const [storesError, setStoresError] = useState("");
   const [pendingLoading, setPendingLoading] = useState(true);
   const [pendingError, setPendingError] = useState("");
@@ -53,7 +44,6 @@ export default function AdminSellers({
     let active = true;
     const timeout = window.setTimeout(() => {
       setStoresLoading(true);
-      setStoresDemoReason("");
       setStoresError("");
       void listStores()
         .then((items) => {
@@ -61,8 +51,8 @@ export default function AdminSellers({
         })
         .catch((caught) => {
           if (!active) return;
-          setStores(INITIAL_STORES);
-          setStoresDemoReason(caught instanceof Error ? caught.message : "The Store Service could not be reached.");
+          setStores([]);
+          setStoresError(caught instanceof Error ? caught.message : "Unable to load stores.");
         })
         .finally(() => {
           if (active) setStoresLoading(false);
@@ -131,11 +121,9 @@ export default function AdminSellers({
     setBusyStoreId(store.id);
     setStoresError("");
     try {
-      if (!storesDemoReason) {
-        if (!accessToken) throw new Error("An admin session is required to update stores.");
-        if (changes.isVerify) await verifyStore(accessToken, store.id);
-        if (changes.isActive !== undefined) await toggleStoreActive(accessToken, store.id);
-      }
+      if (!accessToken) throw new Error("An admin session is required to update stores.");
+      if (changes.isVerify) await verifyStore(accessToken, store.id);
+      if (changes.isActive !== undefined) await toggleStoreActive(accessToken, store.id);
       setStores((items) => items.map((item) => item.id === store.id ? { ...item, ...changes } : item));
       setActiveStore(null);
       setToast(`${store.name} was updated.`);
@@ -216,8 +204,7 @@ export default function AdminSellers({
             </div>
           </div>
         </div>
-        {tab === "stores" && storesDemoReason && <div className="flex flex-col gap-3 border-t border-warning/30 bg-warning/10 px-4 py-3 text-sm sm:flex-row sm:items-center sm:justify-between sm:px-6" role="status"><p><strong>Demo data active.</strong> {storesDemoReason}</p><button type="button" onClick={() => setReloadVersion((version) => version + 1)} className="h-8 shrink-0 rounded-full px-3 font-semibold text-warning-dark hover:bg-warning/15">Retry API</button></div>}
-        {tab === "stores" && storesError && <div role="alert" className="border-t border-error/30 bg-error-alpha-16 px-4 py-3 text-sm text-error-dark sm:px-6">{storesError}</div>}
+        {tab === "stores" && storesError && <div role="alert" className="flex flex-col gap-3 border-t border-error/30 bg-error-alpha-16 px-4 py-3 text-sm text-error-dark sm:flex-row sm:items-center sm:justify-between sm:px-6"><span>{storesError}</span><button type="button" onClick={() => setReloadVersion((version) => version + 1)} className="h-8 shrink-0 rounded-full px-3 font-semibold hover:bg-error-alpha-16">Retry</button></div>}
         {tab === "applications" && pendingError && <div role="alert" className="flex flex-col gap-3 border-t border-error/30 bg-error-alpha-16 px-4 py-3 text-sm text-error-dark sm:flex-row sm:items-center sm:justify-between sm:px-6"><span>{pendingError}</span><button type="button" onClick={() => setReloadVersion((version) => version + 1)} className="h-8 shrink-0 rounded-full px-3 font-semibold hover:bg-error-alpha-16">Retry API</button></div>}
         <div className="overflow-x-auto border-t border-gray-500/20">
           {tab === "stores" && storesLoading ? <div className="px-4 py-14 text-center text-sm text-light-secondary-text" role="status">Loading stores…</div> : tab === "stores" ? (

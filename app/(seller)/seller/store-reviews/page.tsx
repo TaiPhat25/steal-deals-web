@@ -23,114 +23,6 @@ import type { StoreReviewResponse } from "@/lib/api/dashboard-types";
 const PAGE_SIZE = 10;
 const RATING_OPTIONS = [5, 4, 3, 2, 1] as const;
 
-const INITIAL_REVIEWS: StoreReviewResponse[] = [
-  {
-    id: "80000000-0000-0000-0000-000000000001",
-    orderId: "40000000-0000-0000-0000-000000000001",
-    buyerId: "50000000-0000-0000-0000-000000000001",
-    buyerName: "Linh Nguyen",
-    storeId: "20000000-0000-0000-0000-000000000001",
-    bagId: "30000000-0000-0000-0000-000000000101",
-    bagName: "Bakery Surprise Bag",
-    ratingScore: 5,
-    comment: "Great value and the pastries were still fresh at pickup.",
-    storeReply: "Thank you for rescuing our bakery bag. We are happy you enjoyed it.",
-    repliedAt: "2026-07-31T09:00:00+07:00",
-    createdAt: "2026-07-31T08:25:00+07:00",
-    isReported: false,
-  },
-  {
-    id: "80000000-0000-0000-0000-000000000002",
-    orderId: "40000000-0000-0000-0000-000000000002",
-    buyerId: "50000000-0000-0000-0000-000000000002",
-    buyerName: "Daniel Lee",
-    storeId: "20000000-0000-0000-0000-000000000001",
-    bagId: "30000000-0000-0000-0000-000000000102",
-    bagName: "Fresh Lunch Bag",
-    ratingScore: 4,
-    comment: "Good lunch set. Pickup was quick, but I wish the bag had one more side dish.",
-    storeReply: null,
-    repliedAt: null,
-    createdAt: "2026-07-31T07:40:00+07:00",
-    isReported: false,
-  },
-  {
-    id: "80000000-0000-0000-0000-000000000003",
-    orderId: "40000000-0000-0000-0000-000000000005",
-    buyerId: "50000000-0000-0000-0000-000000000005",
-    buyerName: "Quoc Bao",
-    storeId: "20000000-0000-0000-0000-000000000001",
-    bagId: "30000000-0000-0000-0000-000000000103",
-    bagName: "Fruit and Veg Rescue",
-    ratingScore: 2,
-    comment: "Some fruit was bruised and the pickup counter was hard to find.",
-    storeReply: null,
-    repliedAt: null,
-    createdAt: "2026-07-30T20:10:00+07:00",
-    isReported: true,
-  },
-  {
-    id: "80000000-0000-0000-0000-000000000004",
-    orderId: "40000000-0000-0000-0000-000000000003",
-    buyerId: "50000000-0000-0000-0000-000000000003",
-    buyerName: "Mai Tran",
-    storeId: "20000000-0000-0000-0000-000000000001",
-    bagId: "30000000-0000-0000-0000-000000000105",
-    bagName: "Grocery Essentials",
-    ratingScore: 3,
-    comment: "The essentials were useful, though one chilled item was close to expiry.",
-    storeReply: "Thanks for the note. We will double-check chilled bags before handoff.",
-    repliedAt: "2026-07-30T19:00:00+07:00",
-    createdAt: "2026-07-30T18:35:00+07:00",
-    isReported: false,
-  },
-  {
-    id: "80000000-0000-0000-0000-000000000005",
-    orderId: "40000000-0000-0000-0000-000000000004",
-    buyerId: "50000000-0000-0000-0000-000000000004",
-    buyerName: "An Pham",
-    storeId: "20000000-0000-0000-0000-000000000001",
-    bagId: "30000000-0000-0000-0000-000000000101",
-    bagName: "Bakery Surprise Bag",
-    ratingScore: 1,
-    comment: "Order failed before pickup and I could not reserve the bag.",
-    storeReply: null,
-    repliedAt: null,
-    createdAt: "2026-07-30T16:30:00+07:00",
-    isReported: false,
-  },
-  {
-    id: "80000000-0000-0000-0000-000000000006",
-    orderId: "40000000-0000-0000-0000-000000000002",
-    buyerId: "50000000-0000-0000-0000-000000000002",
-    buyerName: "Daniel Lee",
-    storeId: "20000000-0000-0000-0000-000000000001",
-    bagId: "30000000-0000-0000-0000-000000000102",
-    bagName: "Fresh Lunch Bag",
-    ratingScore: 5,
-    comment: "Friendly staff and the pickup code worked without any delay.",
-    storeReply: "We appreciate the feedback and hope to see you again.",
-    repliedAt: "2026-07-29T16:00:00+07:00",
-    createdAt: "2026-07-29T15:15:00+07:00",
-    isReported: false,
-  },
-  {
-    id: "80000000-0000-0000-0000-000000000007",
-    orderId: "40000000-0000-0000-0000-000000000001",
-    buyerId: "50000000-0000-0000-0000-000000000001",
-    buyerName: "Linh Nguyen",
-    storeId: "20000000-0000-0000-0000-000000000001",
-    bagId: "30000000-0000-0000-0000-000000000104",
-    bagName: "Dessert Box",
-    ratingScore: 4,
-    comment: "Dessert box looked nice and was packed carefully.",
-    storeReply: null,
-    repliedAt: null,
-    createdAt: "2026-07-29T13:00:00+07:00",
-    isReported: false,
-  },
-];
-
 type ReplyFilter = "all" | "unanswered" | "replied";
 type ReportFilter = "all" | "reported" | "not_reported";
 type StatusTone = "neutral" | "info" | "success" | "warning" | "error";
@@ -167,15 +59,14 @@ function RatingPips({ score }: { score: number }) {
 }
 
 export default function StoreReviews() {
-  const { accessToken } = useAuth();
+  const { accessToken, isInitialized } = useAuth();
   const { orders, products, settings, settingsLoading } = useSellerDemo();
 
-  const [demoReviews, setDemoReviews] = useState<StoreReviewResponse[]>(INITIAL_REVIEWS);
   const [reviews, setReviews] = useState<StoreReviewResponse[]>([]);
   const [totalCount, setTotalCount] = useState(0);
   const [totalPages, setTotalPages] = useState(1);
   const [reviewsLoading, setReviewsLoading] = useState(true);
-  const [reviewsDemoReason, setReviewsDemoReason] = useState("");
+  const [reviewsError, setReviewsError] = useState("");
   const [reloadVersion, setReloadVersion] = useState(0);
 
   const [searchInput, setSearchInput] = useState("");
@@ -197,7 +88,7 @@ export default function StoreReviews() {
   const [toast, setToast] = useState("");
 
   const retryReviews = useCallback(() => {
-    setReviewsDemoReason("");
+    setReviewsError("");
     setReloadVersion((v) => v + 1);
   }, []);
 
@@ -223,97 +114,62 @@ export default function StoreReviews() {
   );
 
   useEffect(() => {
-    if (settingsLoading) return;
+    if (!isInitialized || settingsLoading) return;
 
     let active = true;
     const timer = window.setTimeout(() => {
       if (!active) return;
       setReviewsLoading(true);
+      setReviewsError("");
 
-      if (accessToken && !reviewsDemoReason) {
-        listMyStoreReviews(accessToken, {
-          page,
-          pageSize: PAGE_SIZE,
-          search: debouncedSearch || undefined,
-          ratingScore: rating ? Number(rating) : undefined,
-          hasReply:
-            replyStatus === "replied"
-              ? true
-              : replyStatus === "unanswered"
-                ? false
-                : undefined,
-          isReported:
-            reportStatus === "reported"
-              ? true
-              : reportStatus === "not_reported"
-                ? false
-                : undefined,
-        })
-          .then((result) => {
-            if (!active) return;
-            setReviews(result.items);
-            setTotalCount(result.totalCount);
-            setTotalPages(
-              result.totalPages ?? Math.max(1, Math.ceil(result.totalCount / PAGE_SIZE)),
-            );
-            setReviewsLoading(false);
-          })
-          .catch((caught) => {
-            if (!active) return;
-            setReviewsDemoReason(
-              caught instanceof Error ? caught.message : "The Store Service could not be reached.",
-            );
-            filterDemoData();
-          });
-      } else {
-        filterDemoData();
+      if (!accessToken) {
+        setReviews([]);
+        setTotalCount(0);
+        setTotalPages(1);
+        setReviewsError("A seller session is required to load store reviews.");
+        setReviewsLoading(false);
+        return;
       }
+
+      listMyStoreReviews(accessToken, {
+        page,
+        pageSize: PAGE_SIZE,
+        search: debouncedSearch || undefined,
+        ratingScore: rating ? Number(rating) : undefined,
+        hasReply:
+          replyStatus === "replied"
+            ? true
+            : replyStatus === "unanswered"
+              ? false
+              : undefined,
+        isReported:
+          reportStatus === "reported"
+            ? true
+            : reportStatus === "not_reported"
+              ? false
+              : undefined,
+      })
+        .then((result) => {
+          if (!active) return;
+          setReviews(result.items);
+          setTotalCount(result.totalCount);
+          setTotalPages(
+            result.totalPages ?? Math.max(1, Math.ceil(result.totalCount / PAGE_SIZE)),
+          );
+        })
+        .catch((caught) => {
+          if (!active) return;
+          setReviews([]);
+          setTotalCount(0);
+          setTotalPages(1);
+          setReviewsError(
+            caught instanceof Error ? caught.message : "Unable to load store reviews.",
+          );
+        })
+        .finally(() => {
+          if (active) setReviewsLoading(false);
+        });
     }, 0);
-
-    function filterDemoData() {
-      if (!active) return;
-      const query = debouncedSearch.toLowerCase();
-      const filtered = demoReviews.filter((review) => {
-        const product = productById.get(review.bagId);
-        const order = orderById.get(review.orderId);
-        const searchable = [
-          review.id,
-          review.orderId,
-          review.buyerId,
-          review.buyerName,
-          review.bagId,
-          review.bagName ?? "",
-          review.comment ?? "",
-          review.storeReply ?? "",
-          product?.name ?? "",
-          order?.storeNameSnapshot ?? "",
-        ]
-          .join(" ")
-          .toLowerCase();
-
-        const matchesSearch = !query || searchable.includes(query);
-        const matchesRating = !rating || review.ratingScore === Number(rating);
-        const matchesReply =
-          replyStatus === "all" ||
-          (replyStatus === "replied" && hasReply(review.storeReply)) ||
-          (replyStatus === "unanswered" && !hasReply(review.storeReply));
-        const matchesReport =
-          reportStatus === "all" ||
-          (reportStatus === "reported" && Boolean(review.isReported)) ||
-          (reportStatus === "not_reported" && !review.isReported);
-
-        return matchesSearch && matchesRating && matchesReply && matchesReport;
-      });
-
-      const calculatedPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
-      const safePage = Math.min(page, calculatedPages);
-      const paged = filtered.slice((safePage - 1) * PAGE_SIZE, safePage * PAGE_SIZE);
-
-      setReviews(paged);
-      setTotalCount(filtered.length);
-      setTotalPages(calculatedPages);
-      setReviewsLoading(false);
-    }
 
     return () => {
       active = false;
@@ -322,25 +178,22 @@ export default function StoreReviews() {
   }, [
     accessToken,
     debouncedSearch,
-    demoReviews,
-    orderById,
+    isInitialized,
     page,
-    productById,
     rating,
     reloadVersion,
     replyStatus,
     reportStatus,
-    reviewsDemoReason,
     settingsLoading,
   ]);
 
   const totalReviewsCount =
-    typeof settings.reviewCount === "number" && settings.reviewCount > 0
+    typeof settings?.reviewCount === "number" && settings.reviewCount > 0
       ? settings.reviewCount
       : totalCount;
 
   const averageRatingScore =
-    settings.ratingScore > 0
+    settings && settings.ratingScore > 0
       ? Number(settings.ratingScore).toFixed(1)
       : reviews.length
         ? (reviews.reduce((sum, review) => sum + review.ratingScore, 0) / reviews.length).toFixed(1)
@@ -352,9 +205,7 @@ export default function StoreReviews() {
   ] as const;
 
   const activeReview = activeId
-    ? reviews.find((review) => review.id === activeId) ??
-      demoReviews.find((review) => review.id === activeId) ??
-      null
+    ? reviews.find((review) => review.id === activeId) ?? null
     : null;
   const activeProduct = activeReview ? productById.get(activeReview.bagId) : undefined;
   const activeOrder = activeReview ? orderById.get(activeReview.orderId) : undefined;
@@ -386,19 +237,22 @@ export default function StoreReviews() {
       return;
     }
 
+    if (!accessToken) {
+      setReplyError("A seller session is required to save a reply.");
+      return;
+    }
+
     setIsSubmittingReply(true);
     setReplyError("");
 
-    if (accessToken && !reviewsDemoReason) {
-      try {
-        await replyToStoreReview(accessToken, activeReview.id, nextReply);
-      } catch (caught) {
-        setReplyError(
-          caught instanceof Error ? caught.message : "Failed to save reply. Please try again.",
-        );
-        setIsSubmittingReply(false);
-        return;
-      }
+    try {
+      await replyToStoreReview(accessToken, activeReview.id, nextReply);
+    } catch (caught) {
+      setReplyError(
+        caught instanceof Error ? caught.message : "Failed to save reply. Please try again.",
+      );
+      setIsSubmittingReply(false);
+      return;
     }
 
     const updatedTimestamp = new Date().toISOString();
@@ -412,7 +266,6 @@ export default function StoreReviews() {
         : item;
 
     setReviews((items) => items.map(updateReply));
-    setDemoReviews((items) => items.map(updateReply));
 
     setIsSubmittingReply(false);
     setActiveId(null);
@@ -421,19 +274,21 @@ export default function StoreReviews() {
 
   async function handleExecuteAction(type: InlineAction) {
     if (!activeReview) return;
+    if (!accessToken) {
+      setActionError("A seller session is required to perform this action.");
+      return;
+    }
 
     setIsSubmittingAction(true);
     setActionError("");
 
     try {
-      if (accessToken && !reviewsDemoReason) {
-        if (type === "report") {
-          await reportReview(accessToken, activeReview.id);
-        } else if (type === "unreport") {
-          await unreportReview(accessToken, activeReview.id);
-        } else if (type === "delete_reply") {
-          await deleteReviewReply(accessToken, activeReview.id);
-        }
+      if (type === "report") {
+        await reportReview(accessToken, activeReview.id);
+      } else if (type === "unreport") {
+        await unreportReview(accessToken, activeReview.id);
+      } else if (type === "delete_reply") {
+        await deleteReviewReply(accessToken, activeReview.id);
       }
 
       const updateItem = (item: StoreReviewResponse): StoreReviewResponse => {
@@ -445,7 +300,6 @@ export default function StoreReviews() {
       };
 
       setReviews((items) => items.map(updateItem));
-      setDemoReviews((items) => items.map(updateItem));
 
       if (type === "delete_reply") {
         setReplyDraft("");
@@ -537,7 +391,7 @@ export default function StoreReviews() {
               title="Store Reviews"
             />
             <p className="mt-1 text-sm text-light-secondary-text">
-              Manage buyer feedback for {settings.name} and keep public replies up to date.
+              Manage buyer feedback for {settings?.name ?? "your store"} and keep public replies up to date.
             </p>
 
             <div className="mt-6 flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
@@ -607,20 +461,18 @@ export default function StoreReviews() {
             </div>
           </div>
 
-          {reviewsDemoReason && (
+          {reviewsError && (
             <div
-              className="flex flex-col gap-3 border-t border-warning/30 bg-warning/10 px-4 py-3 text-sm sm:flex-row sm:items-center sm:justify-between sm:px-6"
-              role="status"
+              className="flex flex-col gap-3 border-t border-error/30 bg-error-alpha-16 px-4 py-3 text-sm text-error-dark sm:flex-row sm:items-center sm:justify-between sm:px-6"
+              role="alert"
             >
-              <p>
-                <strong>Demo data active.</strong> {reviewsDemoReason}
-              </p>
+              <span>{reviewsError}</span>
               <button
-                className="h-8 shrink-0 rounded-full px-3 font-semibold text-warning-dark hover:bg-warning/15"
+                className="h-8 shrink-0 rounded-full px-3 font-semibold hover:bg-error-alpha-16"
                 onClick={retryReviews}
                 type="button"
               >
-                Retry API
+                Retry
               </button>
             </div>
           )}

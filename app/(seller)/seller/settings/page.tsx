@@ -14,17 +14,13 @@ const MAX_IMAGE_SIZE_BYTES = 5 * 1024 * 1024;
 
 interface SellerSettingsFormProps {
   settings: StoreSettings;
-  setSettings: (settings: StoreSettings | ((prev: StoreSettings) => StoreSettings)) => void;
-  loadError: string;
-  retryApi: () => void;
+  setSettings: (settings: StoreSettings | ((prev: StoreSettings | null) => StoreSettings | null)) => void;
   accessToken: string | null;
 }
 
 function SellerSettingsForm({
   settings,
   setSettings,
-  loadError,
-  retryApi,
   accessToken,
 }: SellerSettingsFormProps) {
   const [draft, setDraft] = useState(() => structuredClone(settings));
@@ -55,23 +51,21 @@ function SellerSettingsForm({
       setError("Store avatar must be smaller than 5MB.");
       return;
     }
+    if (!accessToken) {
+      setError("A seller session is required to upload a store avatar.");
+      return;
+    }
 
     if (avatarObjectUrl) URL.revokeObjectURL(avatarObjectUrl);
     const localPreviewUrl = URL.createObjectURL(file);
     setAvatarObjectUrl(localPreviewUrl);
     setAvatarFileName(file.name);
 
-    if (!accessToken || loadError) {
-      setDraft((curr) => ({ ...curr, avatarUrl: localPreviewUrl }));
-      setToast("Store avatar preview updated (demo mode).");
-      return;
-    }
-
     setAvatarUploading(true);
     try {
       const updated = await uploadStoreAvatar(accessToken, file);
       setDraft((curr) => ({ ...curr, avatarUrl: updated.avatarUrl }));
-      setSettings((curr) => ({ ...curr, avatarUrl: updated.avatarUrl }));
+      setSettings((curr) => (curr ? { ...curr, avatarUrl: updated.avatarUrl } : curr));
       URL.revokeObjectURL(localPreviewUrl);
       setAvatarObjectUrl("");
       setToast("Store avatar updated.");
@@ -85,30 +79,26 @@ function SellerSettingsForm({
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setError("");
+    if (!accessToken) {
+      setError("A seller session is required to save store settings.");
+      return;
+    }
     setIsSaving(true);
     try {
-      if (accessToken && !loadError) {
-        const store = await updateStore(accessToken, draft.id, {
-          name: draft.name,
-          description: draft.description,
-          address: draft.address,
-          province: draft.province || null,
-          commune: draft.commune || null,
-          latitude: draft.latitude,
-          longitude: draft.longitude,
-          phone: draft.phone,
-          bankAccount: draft.bankAccount || null,
-          licenseUrl: draft.licenseUrl || null,
-        });
-        const saved = { ...draft, ...store };
-        setSettings(structuredClone(saved));
-        setDraft(structuredClone(saved));
-        setToast("Store settings saved.");
-      } else {
-        setSettings(structuredClone(draft));
-        setDraft(structuredClone(draft));
-        setToast("Store settings saved (demo mode).");
-      }
+      const store = await updateStore(accessToken, draft.id, {
+        name: draft.name,
+        description: draft.description,
+        address: draft.address,
+        province: draft.province || null,
+        commune: draft.commune || null,
+        latitude: draft.latitude,
+        longitude: draft.longitude,
+        phone: draft.phone,
+      });
+      const saved = { ...draft, ...store };
+      setSettings(structuredClone(saved));
+      setDraft(structuredClone(saved));
+      setToast("Store settings saved.");
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : "Unable to save store settings.");
     } finally {
@@ -130,23 +120,6 @@ function SellerSettingsForm({
           <p className="mb-1 text-xs font-semibold uppercase tracking-wide text-primary">Store profile</p>
           <h1 className="text-xl font-bold">Settings</h1>
         </div>
-        {loadError && (
-          <div
-            role="status"
-            className="flex flex-col gap-3 rounded-xl bg-warning/10 px-4 py-3 text-sm sm:flex-row sm:items-center sm:justify-between"
-          >
-            <p>
-              <strong>Demo data active.</strong> {loadError}
-            </p>
-            <button
-              type="button"
-              onClick={retryApi}
-              className="h-8 shrink-0 rounded-full px-3 font-semibold text-warning-dark hover:bg-warning/15"
-            >
-              Retry API
-            </button>
-          </div>
-        )}
         <DashboardCard className="space-y-6 p-4 sm:p-6">
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div>
@@ -242,23 +215,6 @@ function SellerSettingsForm({
                 }}
               />
             </div>
-            <label className="text-sm font-semibold">
-              Bank account
-              <input
-                value={draft.bankAccount}
-                onChange={(event) => setDraft({ ...draft, bankAccount: event.target.value })}
-                className={inputClass}
-              />
-            </label>
-            <label className="text-sm font-semibold">
-              License URL
-              <input
-                type="url"
-                value={draft.licenseUrl}
-                onChange={(event) => setDraft({ ...draft, licenseUrl: event.target.value })}
-                className={inputClass}
-              />
-            </label>
           </div>
         </DashboardCard>
         {error && (
@@ -285,7 +241,7 @@ export default function SellerSettings() {
     settings,
     setSettings,
     settingsLoading: loading,
-    settingsDemoReason: loadError,
+    settingsError: loadError,
     retryApi,
   } = useSellerDemo();
 
@@ -303,12 +259,29 @@ export default function SellerSettings() {
     );
   }
 
+  if (loadError || !settings) {
+    return (
+      <div className="space-y-6">
+        <div>
+          <p className="mb-1 text-xs font-semibold uppercase tracking-wide text-primary">Store profile</p>
+          <h1 className="text-xl font-bold">Settings</h1>
+        </div>
+        <DashboardCard className="p-8 text-center">
+          <p role="alert" className="text-sm text-error-dark">
+            {loadError || "Unable to load store information."}
+          </p>
+          <DashboardButton className="mt-4" variant="secondary" onClick={retryApi}>
+            Retry
+          </DashboardButton>
+        </DashboardCard>
+      </div>
+    );
+  }
+
   return (
     <SellerSettingsForm
       settings={settings}
       setSettings={setSettings}
-      loadError={loadError}
-      retryApi={retryApi}
       accessToken={accessToken}
     />
   );

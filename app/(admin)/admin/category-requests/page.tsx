@@ -13,36 +13,6 @@ import { DashboardDialog, DashboardToast, DialogActions } from "@/components/das
 import { listAllCategorySuggestions, reviewCategorySuggestion } from "@/lib/api/store";
 import type { CategorySuggestionResponse } from "@/lib/api/dashboard-types";
 
-const INITIAL_PENDING_SUGGESTIONS: CategorySuggestionResponse[] = [
-  {
-    id: "90000000-0000-0000-0000-000000000001",
-    storeId: "20000000-0000-0000-0000-000000000001",
-    storeName: "Daily Basket",
-    suggestedName: "Organic Dairy & Cheeses",
-    status: "Pending",
-    adminComment: null,
-    createdAt: "2026-08-10T14:30:00+07:00",
-  },
-  {
-    id: "90000000-0000-0000-0000-000000000004",
-    storeId: "20000000-0000-0000-0000-000000000002",
-    storeName: "Fresh Corner",
-    suggestedName: "Artisan Juices & Smoothies",
-    status: "Pending",
-    adminComment: null,
-    createdAt: "2026-08-12T09:00:00+07:00",
-  },
-  {
-    id: "90000000-0000-0000-0000-000000000005",
-    storeId: "20000000-0000-0000-0000-000000000003",
-    storeName: "Sunrise Bakery",
-    suggestedName: "Gluten-Free Pastries",
-    status: "Pending",
-    adminComment: null,
-    createdAt: "2026-08-14T11:20:00+07:00",
-  },
-];
-
 const PAGE_SIZE = 5;
 
 const formatDate = (value: string) => {
@@ -72,10 +42,8 @@ const statusTone = (status: string): "warning" | "success" | "error" | "neutral"
 type ReviewDecision = "Approved" | "Rejected";
 
 export default function AdminCategoryRequests() {
-  const { accessToken } = useAuth();
-  const [suggestions, setSuggestions] = useState<CategorySuggestionResponse[]>(
-    INITIAL_PENDING_SUGGESTIONS,
-  );
+  const { accessToken, isInitialized } = useAuth();
+  const [suggestions, setSuggestions] = useState<CategorySuggestionResponse[]>([]);
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("");
   const [page, setPage] = useState(1);
@@ -87,18 +55,19 @@ export default function AdminCategoryRequests() {
   const [reviewError, setReviewError] = useState("");
   const [toast, setToast] = useState("");
   const [loading, setLoading] = useState(true);
-  const [demoReason, setDemoReason] = useState("");
+  const [loadError, setLoadError] = useState("");
   const [reloadVersion, setReloadVersion] = useState(0);
 
   useEffect(() => {
+    if (!isInitialized) return;
     let active = true;
     const timeout = window.setTimeout(() => {
       setLoading(true);
-      setDemoReason("");
+      setLoadError("");
 
       if (!accessToken) {
-        setSuggestions(INITIAL_PENDING_SUGGESTIONS);
-        setDemoReason("Sign in as an administrator to sync with the Store Service.");
+        setSuggestions([]);
+        setLoadError("An admin session is required to load category requests.");
         setLoading(false);
         return;
       }
@@ -111,12 +80,12 @@ export default function AdminCategoryRequests() {
         })
         .catch((caught) => {
           if (!active) return;
-          setSuggestions(INITIAL_PENDING_SUGGESTIONS);
+          setSuggestions([]);
           setPage(1);
-          setDemoReason(
+          setLoadError(
             caught instanceof Error
               ? caught.message
-              : "The Store Service could not be reached.",
+              : "Unable to load category requests.",
           );
         })
         .finally(() => {
@@ -128,7 +97,7 @@ export default function AdminCategoryRequests() {
       active = false;
       window.clearTimeout(timeout);
     };
-  }, [accessToken, reloadVersion]);
+  }, [accessToken, isInitialized, reloadVersion]);
 
   const filtered = useMemo(() => {
     return suggestions.filter((item) => {
@@ -184,23 +153,8 @@ export default function AdminCategoryRequests() {
       return;
     }
 
-    if (demoReason || !accessToken) {
-      setSuggestions((prev) =>
-        prev.map((item) =>
-          item.id === reviewingItem.id
-            ? {
-                ...item,
-                status: decision,
-                adminComment,
-              }
-            : item,
-        ),
-      );
-      setToast(
-        `Category request "${reviewingItem.suggestedName}" was ${decision.toLowerCase()}.`,
-      );
-      setReviewingItem(null);
-      resetPage();
+    if (!accessToken) {
+      setReviewError("An admin session is required to review category requests.");
       return;
     }
 
@@ -323,20 +277,18 @@ export default function AdminCategoryRequests() {
             </div>
           </div>
 
-          {demoReason && (
+          {loadError && (
             <div
-              className="flex flex-col gap-3 border-t border-warning/30 bg-warning/10 px-4 py-3 text-sm sm:flex-row sm:items-center sm:justify-between sm:px-6"
-              role="status"
+              className="flex flex-col gap-3 border-t border-error/30 bg-error-alpha-16 px-4 py-3 text-sm text-error-dark sm:flex-row sm:items-center sm:justify-between sm:px-6"
+              role="alert"
             >
-              <p>
-                <strong>Demo data active.</strong> {demoReason}
-              </p>
+              <span>{loadError}</span>
               <button
                 type="button"
                 onClick={() => setReloadVersion((version) => version + 1)}
-                className="h-8 shrink-0 rounded-full px-3 font-semibold text-warning-dark hover:bg-warning/15"
+                className="h-8 shrink-0 rounded-full px-3 font-semibold hover:bg-error-alpha-16"
               >
-                Retry API
+                Retry
               </button>
             </div>
           )}

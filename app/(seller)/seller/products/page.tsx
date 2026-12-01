@@ -20,7 +20,7 @@ export default function SellerProducts() {
     products,
     setProducts,
     productsLoading: loading,
-    productsDemoReason: demoReason,
+    productsError: loadError,
     retryApi,
   } = useSellerDemo();
   // ponytail: expiry refreshes on page load; add a timer only if sellers keep this screen open across expiry.
@@ -67,14 +67,12 @@ export default function SellerProducts() {
     setMutating(true);
     setActionError("");
     try {
-      if (!demoReason) {
-        if (!accessToken) throw new Error("A seller session is required to update bags.");
-        await Promise.all(selected.map((id) => {
-          const product = products.find((item) => item.id === id);
-          const status = next === "Active" && product?.quantityRemaining === 0 ? "Sold out" : next;
-          return updateBagStatus(accessToken, id, status);
-        }));
-      }
+      if (!accessToken) throw new Error("A seller session is required to update bags.");
+      await Promise.all(selected.map((id) => {
+        const product = products.find((item) => item.id === id);
+        const status = next === "Active" && product?.quantityRemaining === 0 ? "Sold out" : next;
+        return updateBagStatus(accessToken, id, status);
+      }));
       setProducts((items) => items.map((item) => selected.includes(item.id) ? { ...item, status: next === "Active" && item.quantityRemaining === 0 ? "Sold out" : next } : item));
       setToast(`${selected.length} bag${selected.length === 1 ? "" : "s"} marked ${next.toLowerCase()}.`);
       setSelected([]);
@@ -90,10 +88,8 @@ export default function SellerProducts() {
     setMutating(true);
     setActionError("");
     try {
-      if (!demoReason) {
-        if (!accessToken) throw new Error("A seller session is required to delete bags.");
-        await Promise.all(ids.map((id) => deleteBag(accessToken, id)));
-      }
+      if (!accessToken) throw new Error("A seller session is required to delete bags.");
+      await Promise.all(ids.map((id) => deleteBag(accessToken, id)));
       setProducts((items) => items.filter((item) => !ids.includes(item.id)));
       setToast(`${ids.length} bag${ids.length === 1 ? "" : "s"} deleted.`);
       setDeleting(null);
@@ -121,7 +117,7 @@ export default function SellerProducts() {
           </div>
           {selected.length > 0 && <div className="mt-4 flex flex-wrap items-center gap-3 rounded-xl bg-gray-100 p-3"><span className="text-sm font-semibold">{selected.length} selected</span><button type="button" disabled={mutating} onClick={() => updateSelected("Active")} className="text-sm font-semibold text-primary disabled:opacity-40">Activate</button><button type="button" disabled={mutating} onClick={() => updateSelected("Draft")} className="text-sm font-semibold text-warning-dark disabled:opacity-40">Move to draft</button><button type="button" disabled={mutating} onClick={() => setDeleting("selected")} className="text-sm font-semibold text-error-dark disabled:opacity-40">Delete</button></div>}
         </div>
-        {demoReason && <div className="flex flex-col gap-3 border-t border-warning/30 bg-warning/10 px-4 py-3 text-sm sm:flex-row sm:items-center sm:justify-between sm:px-6" role="status"><p><strong>Demo data active.</strong> {demoReason}</p><button type="button" onClick={retryApi} className="h-8 shrink-0 rounded-full px-3 font-semibold text-warning-dark hover:bg-warning/15">Retry API</button></div>}
+        {loadError && <div className="flex flex-col gap-3 border-t border-error/30 bg-error-alpha-16 px-4 py-3 text-sm text-error-dark sm:flex-row sm:items-center sm:justify-between sm:px-6" role="alert"><span>{loadError}</span><button type="button" onClick={retryApi} className="h-8 shrink-0 rounded-full px-3 font-semibold hover:bg-error-alpha-16">Retry</button></div>}
         {actionError && <div role="alert" className="border-t border-error/30 bg-error-alpha-16 px-4 py-3 text-sm text-error-dark sm:px-6">{actionError}</div>}
         {loading ? <div className="border-t border-gray-500/20 px-4 py-14 text-center text-sm text-light-secondary-text" role="status">Loading surprise bags…</div> : <>
         <div className="overflow-x-auto border-t border-gray-500/20">
@@ -143,7 +139,7 @@ export default function SellerProducts() {
         <div className="flex items-center justify-between border-t border-gray-500/20 p-4 sm:px-6"><span className="text-sm text-light-secondary-text">{filtered.length} bags</span><div className="flex items-center gap-2"><button type="button" aria-label="Previous page" disabled={page === 1} onClick={() => setPage(page - 1)} className="size-8 rounded-full hover:bg-gray-100 disabled:opacity-40">‹</button><span className="text-sm font-semibold">Page {page} of {totalPages}</span><button type="button" aria-label="Next page" disabled={page === totalPages} onClick={() => setPage(page + 1)} className="size-8 rounded-full hover:bg-gray-100 disabled:opacity-40">›</button></div></div>
         </>}
       </DashboardCard>
-      {deleting && <DashboardDialog title={deleting === "selected" ? `Delete ${selected.length} bags?` : `Delete ${deleting.name}?`} onClose={() => !mutating && setDeleting(null)}><p className="p-5 text-sm leading-6 text-light-secondary-text sm:p-6">{demoReason ? "This only removes the selected data from the current demo state." : "This deletes the selected bags from the Store Service."}</p><DialogActions onCancel={() => !mutating && setDeleting(null)}><DashboardButton variant="danger" disabled={mutating} onClick={confirmDelete}>{mutating ? "Deleting…" : "Delete"}</DashboardButton></DialogActions></DashboardDialog>}
+      {deleting && <DashboardDialog title={deleting === "selected" ? `Delete ${selected.length} bags?` : `Delete ${deleting.name}?`} onClose={() => !mutating && setDeleting(null)}><p className="p-5 text-sm leading-6 text-light-secondary-text sm:p-6">This deletes the selected bags from the Store Service.</p><DialogActions onCancel={() => !mutating && setDeleting(null)}><DashboardButton variant="danger" disabled={mutating} onClick={confirmDelete}>{mutating ? "Deleting…" : "Delete"}</DashboardButton></DialogActions></DashboardDialog>}
     </>
   );
 }
