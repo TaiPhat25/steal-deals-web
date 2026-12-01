@@ -112,6 +112,7 @@ export type StoreReviewResponse = {
   buyerId: string;
   buyerName: string;
   storeId: string;
+  storeName?: string | null;
   bagId: string;
   bagName: string | null;
   ratingScore: number;

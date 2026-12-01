@@ -42,7 +42,7 @@ const navigation: Record<
       { label: "Admin Management", href: "/admin/admins", icon: "users" },
       { label: "Food Categories", href: "/admin/categories", icon: "categories" },
       { label: "Category Requests", href: "/admin/category-requests", icon: "requests" },
-      { label: "Support & Reports", href: "/admin/support", icon: "support" },
+      { label: "Reported Reviews", href: "/admin/support", icon: "support" },
     ],
   },
   seller: {

@@ -1,682 +1,438 @@
 "use client";
 
-import Link from "next/link";
-import { useMemo, useState, type FormEvent } from "react";
+import { useEffect, useState } from "react";
+import { useAuth } from "@/components/auth/AuthProvider";
+import { DashboardDialog, DashboardToast, DialogActions } from "@/components/dashboard/Dialog";
 import {
-  Avatar,
   DashboardButton,
   DashboardCard,
   StatusBadge,
 } from "@/components/dashboard/ui";
-import { DashboardDialog, DashboardToast } from "@/components/dashboard/Dialog";
+import type { StoreReviewResponse } from "@/lib/api/dashboard-types";
+import {
+  deleteReview,
+  listReportedReviews,
+  unreportReview,
+} from "@/lib/api/store";
 
-type SupportTab = "tickets" | "reports";
-type TicketStatus = "Open" | "In progress" | "Resolved";
-type ReportStatus = "Open" | "Reviewing" | "Actioned" | "Dismissed";
-type TargetType = "Food listing" | "Store" | "User";
+const PAGE_SIZE = 10;
 
-type TicketMessage = {
-  id: number;
-  author: "Customer" | "Admin";
-  body: string;
-  sentAt: string;
-};
+const formatDate = (value: string) =>
+  new Intl.DateTimeFormat("en", { dateStyle: "medium" }).format(new Date(value));
 
-type Ticket = {
-  id: number;
-  customer: string;
-  email: string;
-  type: string;
-  subject: string;
-  createdAt: string;
-  status: TicketStatus;
-  messages: TicketMessage[];
-};
-
-type Report = {
-  id: number;
-  reporter: string;
-  reporterEmail: string;
-  targetType: TargetType;
-  targetName: string;
-  reason: string;
-  details: string;
-  createdAt: string;
-  status: ReportStatus;
-};
-
-const INITIAL_TICKETS: Ticket[] = [
-  ["Payment declined", "James Smith", "james@example.com", "Payment", "2026-07-22"],
-  ["Pickup code is missing", "Mary Johnson", "mary@example.com", "Pickup", "2026-07-23"],
-  ["Seller changed collection time", "John Williams", "john@example.com", "Order", "2026-07-24"],
-  ["Refund has not arrived", "Patricia Brown", "patricia@example.com", "Refund", "2026-07-25"],
-  ["Unable to update my phone", "Jennifer Jones", "jennifer@example.com", "Account", "2026-07-26"],
-  ["Wrong store address shown", "Michael Miller", "michael@example.com", "Store", "2026-07-27"],
-].map(([subject, customer, email, type, createdAt], index) => ({
-  id: 73423 + index,
-  customer,
-  email,
-  type,
-  subject,
-  createdAt,
-  status: index === 1 ? "In progress" : index === 3 ? "Resolved" : "Open",
-  messages: [
-    {
-      id: index + 1,
-      author: "Customer",
-      body: `${subject}. Please help me resolve this issue.`,
-      sentAt: `${createdAt} 09:30`,
-    },
-  ],
-})) as Ticket[];
-
-const INITIAL_REPORTS: Report[] = [
-  {
-    id: 91001,
-    reporter: "James Smith",
-    reporterEmail: "james@example.com",
-    targetType: "Food listing",
-    targetName: "Family Surprise Bag",
-    reason: "Misleading description",
-    details: "The bag description promised bakery items, but the pickup contained only bottled drinks.",
-    createdAt: "2026-07-27",
-    status: "Open",
-  },
-  {
-    id: 91002,
-    reporter: "Mary Johnson",
-    reporterEmail: "mary@example.com",
-    targetType: "Store",
-    targetName: "Meal Box",
-    reason: "Store repeatedly closed",
-    details: "The store was closed during the advertised pickup window on two separate orders.",
-    createdAt: "2026-07-26",
-    status: "Reviewing",
-  },
-  {
-    id: 91003,
-    reporter: "Fresh Corner",
-    reporterEmail: "support@freshcorner.example",
-    targetType: "User",
-    targetName: "Robert Davis",
-    reason: "Pickup harassment",
-    details: "The customer used threatening language after arriving outside the collection window.",
-    createdAt: "2026-07-25",
-    status: "Open",
-  },
-  {
-    id: 91004,
-    reporter: "Jennifer Jones",
-    reporterEmail: "jennifer@example.com",
-    targetType: "Food listing",
-    targetName: "Chef's Choice Dinner",
-    reason: "Possible allergen issue",
-    details: "The listing did not mention nuts, but the store said the meal may contain peanuts at pickup.",
-    createdAt: "2026-07-24",
-    status: "Actioned",
-  },
-  {
-    id: 91005,
-    reporter: "Michael Miller",
-    reporterEmail: "michael@example.com",
-    targetType: "Store",
-    targetName: "Sunrise Bakery",
-    reason: "Incorrect store address",
-    details: "The map pin and written address point to different streets.",
-    createdAt: "2026-07-23",
-    status: "Dismissed",
-  },
-];
-
-const PAGE_SIZE = 4;
-
-function ticketTone(status: TicketStatus) {
-  return status === "Resolved" ? "success" : status === "In progress" ? "warning" : "info";
+function ratingTone(score: number) {
+  if (score >= 4) return "success";
+  if (score === 3) return "warning";
+  return "error";
 }
 
-function reportTone(status: ReportStatus) {
-  if (status === "Actioned") return "success";
-  if (status === "Dismissed") return "neutral";
-  return status === "Reviewing" ? "warning" : "error";
-}
+type PendingAction =
+  | { kind: "dismiss"; review: StoreReviewResponse }
+  | { kind: "delete"; review: StoreReviewResponse }
+  | null;
 
-export default function AdminSupport() {
-  const [tab, setTab] = useState<SupportTab>("tickets");
-  const [tickets, setTickets] = useState(INITIAL_TICKETS);
-  const [reports, setReports] = useState(INITIAL_REPORTS);
-  const [search, setSearch] = useState("");
-  const [status, setStatus] = useState("");
-  const [date, setDate] = useState("");
+export default function AdminReportedReviewsPage() {
+  const { accessToken, isInitialized } = useAuth();
   const [page, setPage] = useState(1);
-  const [activeTicketId, setActiveTicketId] = useState<number | null>(null);
-  const [activeReportId, setActiveReportId] = useState<number | null>(null);
+  const [reviews, setReviews] = useState<StoreReviewResponse[]>([]);
+  const [totalCount, setTotalCount] = useState(0);
+  const [totalPages, setTotalPages] = useState(1);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  const [reloadVersion, setReloadVersion] = useState(0);
+  const [inspected, setInspected] = useState<StoreReviewResponse | null>(null);
+  const [pendingAction, setPendingAction] = useState<PendingAction>(null);
+  const [submitting, setSubmitting] = useState(false);
   const [toast, setToast] = useState("");
 
-  const activeTicket =
-    tickets.find((ticket) => ticket.id === activeTicketId) ?? null;
-  const activeReport =
-    reports.find((report) => report.id === activeReportId) ?? null;
+  useEffect(() => {
+    if (!isInitialized) return;
+    let active = true;
+    const timeout = window.setTimeout(() => {
+      setLoading(true);
+      setError("");
 
-  const filteredTickets = useMemo(
-    () =>
-      tickets.filter((ticket) => {
-        const query = search.trim().toLowerCase();
-        return (
-          (!query ||
-            `${ticket.id} ${ticket.customer} ${ticket.email} ${ticket.subject}`
-              .toLowerCase()
-              .includes(query)) &&
-          (!status || ticket.status === status) &&
-          (!date || ticket.createdAt === date)
-        );
-      }),
-    [date, search, status, tickets],
-  );
+      if (!accessToken) {
+        setError("An admin session is required to load reported reviews.");
+        setLoading(false);
+        return;
+      }
 
-  const filteredReports = useMemo(
-    () =>
-      reports.filter((report) => {
-        const query = search.trim().toLowerCase();
-        return (
-          (!query ||
-            `${report.id} ${report.reporter} ${report.targetName} ${report.reason}`
-              .toLowerCase()
-              .includes(query)) &&
-          (!status || report.status === status) &&
-          (!date || report.createdAt === date)
-        );
-      }),
-    [date, reports, search, status],
-  );
+      void listReportedReviews(accessToken, page, PAGE_SIZE)
+        .then((result) => {
+          if (!active) return;
+          const computedPages = Math.max(
+            1,
+            result.totalPages ?? Math.ceil(result.totalCount / PAGE_SIZE),
+          );
+          if (page > computedPages) {
+            setPage(computedPages);
+            return;
+          }
+          setReviews(result.items);
+          setTotalCount(result.totalCount);
+          setTotalPages(computedPages);
+        })
+        .catch((caught) => {
+          if (active) {
+            setError(
+              caught instanceof Error
+                ? caught.message
+                : "Unable to load reported reviews.",
+            );
+          }
+        })
+        .finally(() => {
+          if (active) setLoading(false);
+        });
+    }, 0);
 
-  const filtered = tab === "tickets" ? filteredTickets : filteredReports;
-  const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
-  const currentPage = Math.min(page, totalPages);
-  const ticketRows = filteredTickets.slice(
-    (currentPage - 1) * PAGE_SIZE,
-    currentPage * PAGE_SIZE,
-  );
-  const reportRows = filteredReports.slice(
-    (currentPage - 1) * PAGE_SIZE,
-    currentPage * PAGE_SIZE,
-  );
-  const openReportCount = reports.filter(
-    (report) => report.status === "Open" || report.status === "Reviewing",
-  ).length;
+    return () => {
+      active = false;
+      window.clearTimeout(timeout);
+    };
+  }, [accessToken, isInitialized, page, reloadVersion]);
 
-  function changeTab(next: SupportTab) {
-    setTab(next);
-    setSearch("");
-    setStatus("");
-    setDate("");
-    setPage(1);
-  }
+  async function confirmAction() {
+    if (!accessToken || !pendingAction) return;
+    setSubmitting(true);
+    setError("");
+    const { kind, review } = pendingAction;
 
-  function changeTicketStatus(next: TicketStatus) {
-    if (!activeTicket) return;
-    setTickets((items) =>
-      items.map((ticket) =>
-        ticket.id === activeTicket.id ? { ...ticket, status: next } : ticket,
-      ),
-    );
-    setToast(`Ticket #${activeTicket.id} marked ${next.toLowerCase()}.`);
-  }
+    try {
+      if (kind === "dismiss") {
+        // shortcut: unreporting resets IsReported to false without a dismissal flag, so users can re-report until a DB column is added.
+        await unreportReview(accessToken, review.id);
+        setToast(`Dismissed report on ${review.buyerName}'s review.`);
+      } else {
+        await deleteReview(accessToken, review.id);
+        setToast(`Deleted ${review.buyerName}'s review.`);
+      }
 
-  function reply(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (!activeTicket) return;
-    const form = event.currentTarget;
-    const body = String(new FormData(form).get("reply") ?? "").trim();
-    if (!body) return;
-    setTickets((items) =>
-      items.map((ticket) =>
-        ticket.id === activeTicket.id
-          ? {
-              ...ticket,
-              status: "In progress",
-              messages: [
-                ...ticket.messages,
-                { id: Date.now(), author: "Admin", body, sentAt: "Just now" },
-              ],
-            }
-          : ticket,
-      ),
-    );
-    form.reset();
-    setToast("Reply added to the ticket.");
-  }
+      setPendingAction(null);
+      setInspected((current) => (current?.id === review.id ? null : current));
 
-  function changeReportStatus(next: ReportStatus) {
-    if (!activeReport) return;
-    setReports((items) =>
-      items.map((report) =>
-        report.id === activeReport.id ? { ...report, status: next } : report,
-      ),
-    );
-    setPage(1);
-    setToast(`Report #${activeReport.id} marked ${next.toLowerCase()}.`);
+      if (reviews.length === 1 && page > 1) {
+        setPage((current) => Math.max(1, current - 1));
+      } else {
+        setReloadVersion((version) => version + 1);
+      }
+    } catch (caught) {
+      setError(
+        caught instanceof Error
+          ? caught.message
+          : kind === "dismiss"
+            ? "Unable to dismiss this review report."
+            : "Unable to delete this review.",
+      );
+      setPendingAction(null);
+    } finally {
+      setSubmitting(false);
+    }
   }
 
   return (
     <>
       {toast && <DashboardToast key={toast}>{toast}</DashboardToast>}
 
-      <DashboardCard className="w-full overflow-hidden">
-        <div className="p-4 sm:p-6">
+      <div className="space-y-6">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
           <div>
             <p className="mb-1 text-xs font-semibold uppercase tracking-wide text-primary">
-              Marketplace help desk
+              Moderation queue
             </p>
-            <h1 className="text-xl font-bold">Support & Reports</h1>
+            <h1 className="text-2xl font-bold">Reported Reviews</h1>
+            <p className="mt-1 text-sm text-light-secondary-text">
+              Inspect flagged customer reviews and either dismiss the report or
+              permanently remove inappropriate content.
+            </p>
           </div>
-
-          <div
-            aria-label="Support and report sections"
-            className="mt-5 flex gap-2 border-b border-gray-500/20"
+          <DashboardButton
+            variant="secondary"
+            disabled={loading}
+            onClick={() => setReloadVersion((version) => version + 1)}
           >
-            <button
-              aria-pressed={tab === "tickets"}
-              className={`border-b-2 px-3 py-2 text-sm font-semibold ${
-                tab === "tickets"
-                  ? "border-primary text-primary"
-                  : "border-transparent text-light-secondary-text hover:text-light-primary-text"
-              }`}
-              onClick={() => changeTab("tickets")}
-              type="button"
-            >
-              Support tickets
-            </button>
-            <button
-              aria-pressed={tab === "reports"}
-              className={`border-b-2 px-3 py-2 text-sm font-semibold ${
-                tab === "reports"
-                  ? "border-primary text-primary"
-                  : "border-transparent text-light-secondary-text hover:text-light-primary-text"
-              }`}
-              onClick={() => changeTab("reports")}
-              type="button"
-            >
-              Reports ({openReportCount})
-            </button>
-          </div>
-
-          <div className="mt-5 flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-            <label className="relative w-full lg:w-80">
-              <span className="sr-only">
-                Search {tab === "tickets" ? "support tickets" : "reports"}
-              </span>
-              <span
-                aria-hidden="true"
-                className="absolute left-3 top-1/2 -translate-y-1/2 text-light-secondary-text"
-              >
-                ⌕
-              </span>
-              <input
-                className="h-9 w-full rounded-full border-none bg-gray-100 pl-9 pr-3 text-sm ring ring-gray-500/20 focus:ring-2 focus:ring-primary"
-                onChange={(event) => {
-                  setSearch(event.target.value);
-                  setPage(1);
-                }}
-                placeholder={tab === "tickets" ? "Search tickets..." : "Search reporter or target..."}
-                type="search"
-                value={search}
-              />
-            </label>
-            <div className="flex flex-wrap gap-3">
-              <select
-                aria-label={tab === "tickets" ? "Ticket status" : "Report status"}
-                className="h-9 rounded-full border-none bg-gray-100 px-3 text-sm ring ring-gray-500/20 focus:ring-2 focus:ring-primary"
-                onChange={(event) => {
-                  setStatus(event.target.value);
-                  setPage(1);
-                }}
-                value={status}
-              >
-                <option value="">All statuses</option>
-                {tab === "tickets" ? (
-                  <>
-                    <option>Open</option>
-                    <option>In progress</option>
-                    <option>Resolved</option>
-                  </>
-                ) : (
-                  <>
-                    <option>Open</option>
-                    <option>Reviewing</option>
-                    <option>Actioned</option>
-                    <option>Dismissed</option>
-                  </>
-                )}
-              </select>
-              <input
-                aria-label="Created date"
-                className="h-9 rounded-full border-none bg-gray-100 px-3 text-sm ring ring-gray-500/20 focus:ring-2 focus:ring-primary"
-                onChange={(event) => {
-                  setDate(event.target.value);
-                  setPage(1);
-                }}
-                type="date"
-                value={date}
-              />
-              {(search || status || date) && (
-                <button
-                  className="h-9 rounded-full px-3 text-sm font-semibold text-primary hover:bg-primary-lighter"
-                  onClick={() => {
-                    setSearch("");
-                    setStatus("");
-                    setDate("");
-                    setPage(1);
-                  }}
-                  type="button"
-                >
-                  Clear
-                </button>
-              )}
-            </div>
-          </div>
+            {loading ? "Refreshing…" : "Refresh"}
+          </DashboardButton>
         </div>
 
-        <div className="overflow-x-auto border-t border-gray-500/20">
-          {tab === "tickets" ? (
-            <table className="w-full text-sm">
-              <thead className="bg-gray-100 text-left">
-                <tr>
-                  <th className="p-3 pl-5">Ticket</th>
-                  <th className="p-3">Customer</th>
-                  <th className="p-3">Type</th>
-                  <th className="p-3">Created</th>
-                  <th className="p-3">Status</th>
-                  <th className="p-3 pr-5 text-right">Actions</th>
-                </tr>
-              </thead>
-              <tbody>
-                {ticketRows.map((ticket) => (
-                  <tr
-                    className="border-t border-gray-500/20 hover:bg-gray-50/50"
-                    key={ticket.id}
-                  >
-                    <td className="max-w-sm p-3 pl-5">
-                      <strong className="block">#{ticket.id}</strong>
-                      <span
-                        className="block truncate text-light-secondary-text"
-                        title={ticket.subject}
-                      >
-                        {ticket.subject}
-                      </span>
-                    </td>
-                    <td className="p-3">
-                      <div className="flex items-center gap-3">
-                        <Avatar name={ticket.customer} size="sm" />
-                        <span>{ticket.customer}</span>
-                      </div>
-                    </td>
-                    <td className="p-3">{ticket.type}</td>
-                    <td className="p-3">{ticket.createdAt}</td>
-                    <td className="p-3">
-                      <StatusBadge tone={ticketTone(ticket.status)}>
-                        {ticket.status}
-                      </StatusBadge>
-                    </td>
-                    <td className="p-3 pr-5 text-right">
-                      <button
-                        className="h-8 rounded-lg px-3 font-semibold text-primary hover:bg-primary-lighter"
-                        onClick={() => setActiveTicketId(ticket.id)}
-                        type="button"
-                      >
-                        Open
-                      </button>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          ) : (
-            <table className="w-full text-sm">
-              <thead className="bg-gray-100 text-left">
-                <tr>
-                  <th className="p-3 pl-5">Report</th>
-                  <th className="p-3">Reporter</th>
-                  <th className="p-3">Target</th>
-                  <th className="p-3">Reason</th>
-                  <th className="p-3">Created</th>
-                  <th className="p-3">Status</th>
-                  <th className="p-3 pr-5 text-right">Actions</th>
-                </tr>
-              </thead>
-              <tbody>
-                {reportRows.map((report) => (
-                  <tr
-                    className="border-t border-gray-500/20 hover:bg-gray-50/50"
-                    key={report.id}
-                  >
-                    <td className="p-3 pl-5 font-semibold">#{report.id}</td>
-                    <td className="p-3">
-                      <div className="flex items-center gap-3">
-                        <Avatar name={report.reporter} size="sm" />
-                        <div>
-                          <strong className="block">{report.reporter}</strong>
-                          <span className="text-xs text-light-secondary-text">
-                            {report.reporterEmail}
-                          </span>
-                        </div>
-                      </div>
-                    </td>
-                    <td className="p-3">
-                      <strong className="block">{report.targetName}</strong>
-                      <span className="text-xs text-light-secondary-text">
-                        {report.targetType}
-                      </span>
-                    </td>
-                    <td className="max-w-56 p-3">
-                      <span className="block truncate" title={report.reason}>
-                        {report.reason}
-                      </span>
-                    </td>
-                    <td className="p-3">{report.createdAt}</td>
-                    <td className="p-3">
-                      <StatusBadge tone={reportTone(report.status)}>
-                        {report.status}
-                      </StatusBadge>
-                    </td>
-                    <td className="p-3 pr-5 text-right">
-                      <button
-                        className="h-8 rounded-lg px-3 font-semibold text-primary hover:bg-primary-lighter"
-                        onClick={() => setActiveReportId(report.id)}
-                        type="button"
-                      >
-                        Review
-                      </button>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          )}
-
-          {(tab === "tickets" ? ticketRows.length : reportRows.length) === 0 && (
-            <div className="px-4 py-14 text-center text-sm text-light-secondary-text">
-              No {tab} match these filters.
-            </div>
-          )}
-        </div>
-
-        <div className="flex items-center justify-between border-t border-gray-500/20 p-4 sm:px-6">
-          <span className="text-sm text-light-secondary-text">
-            {filtered.length} {tab}
-          </span>
-          <div className="flex items-center gap-2">
-            <button
-              aria-label="Previous page"
-              className="size-8 rounded-full hover:bg-gray-100 disabled:opacity-40"
-              disabled={currentPage === 1}
-              onClick={() => setPage(currentPage - 1)}
-              type="button"
-            >
-              ‹
-            </button>
-            <span className="text-sm font-semibold">
-              Page {currentPage} of {totalPages}
-            </span>
-            <button
-              aria-label="Next page"
-              className="size-8 rounded-full hover:bg-gray-100 disabled:opacity-40"
-              disabled={currentPage === totalPages}
-              onClick={() => setPage(currentPage + 1)}
-              type="button"
-            >
-              ›
-            </button>
-          </div>
-        </div>
-      </DashboardCard>
-
-      {activeTicket && (
-        <DashboardDialog
-          title={`Ticket #${activeTicket.id}`}
-          onClose={() => setActiveTicketId(null)}
-        >
-          <div className="max-h-[65vh] space-y-5 overflow-y-auto p-5 sm:p-6">
+        <DashboardCard className="overflow-hidden">
+          <div className="flex items-center justify-between gap-4 border-b border-gray-500/20 px-4 py-4 sm:px-6">
             <div>
-              <div className="flex items-center justify-between gap-3">
-                <StatusBadge tone={ticketTone(activeTicket.status)}>
-                  {activeTicket.status}
-                </StatusBadge>
-                <span className="text-xs text-light-secondary-text">
-                  {activeTicket.createdAt}
-                </span>
-              </div>
-              <h3 className="mt-3 font-bold">{activeTicket.subject}</h3>
+              <h2 className="text-lg font-bold">Flagged reviews</h2>
               <p className="mt-1 text-sm text-light-secondary-text">
-                {activeTicket.customer} · {activeTicket.email}
+                {totalCount === 1
+                  ? "1 review waiting for moderation."
+                  : `${totalCount} reviews waiting for moderation.`}
               </p>
             </div>
-            <div className="space-y-3">
-              {activeTicket.messages.map((message) => (
-                <div
-                  className={`rounded-xl p-3 text-sm ${
-                    message.author === "Admin"
-                      ? "ml-8 bg-primary-lighter"
-                      : "mr-8 bg-gray-100"
-                  }`}
-                  key={message.id}
-                >
-                  <strong className="block text-xs">{message.author}</strong>
-                  <p className="mt-1 leading-6">{message.body}</p>
-                  <span className="mt-1 block text-xs text-light-secondary-text">
-                    {message.sentAt}
-                  </span>
-                </div>
-              ))}
-            </div>
-            <form onSubmit={reply}>
-              <label className="sr-only" htmlFor="ticket-reply">
-                Reply
-              </label>
-              <textarea
-                className="w-full rounded-xl border-none bg-gray-100 p-3 text-sm ring ring-gray-500/20 focus:ring-2 focus:ring-primary"
-                id="ticket-reply"
-                name="reply"
-                placeholder="Write a reply..."
-                required
-                rows={3}
-              />
-              <div className="mt-3 flex justify-end">
-                <DashboardButton type="submit">Send reply</DashboardButton>
-              </div>
-            </form>
           </div>
-          <footer className="flex flex-wrap justify-end gap-3 border-t border-gray-500/20 p-4 sm:px-6">
+
+          {error && (
+            <div
+              role="alert"
+              className="flex items-center justify-between gap-3 bg-error-alpha-16 px-4 py-3 text-sm text-error-dark sm:px-6"
+            >
+              <span>{error}</span>
+              <button
+                type="button"
+                onClick={() => setReloadVersion((version) => version + 1)}
+                className="shrink-0 font-semibold"
+              >
+                Retry
+              </button>
+            </div>
+          )}
+
+          {loading ? (
+            <div
+              className="px-4 py-10 text-center text-sm text-light-secondary-text"
+              role="status"
+            >
+              Loading reported reviews…
+            </div>
+          ) : reviews.length ? (
+            <>
+              <div className="overflow-x-auto">
+                <table className="w-full text-sm">
+                  <thead>
+                    <tr className="border-y border-gray-500/20 bg-gray-100 text-left">
+                      <th className="p-3 pl-5">Store & Bag</th>
+                      <th className="p-3">Buyer</th>
+                      <th className="p-3">Rating</th>
+                      <th className="p-3">Review</th>
+                      <th className="p-3">Created</th>
+                      <th className="p-3 pr-5 text-right">Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {reviews.map((review) => (
+                      <tr
+                        key={review.id}
+                        className="border-b border-gray-500/20 align-top last:border-0 hover:bg-gray-50/50"
+                      >
+                        <td className="p-3 pl-5">
+                          <p className="font-semibold text-gray-900">
+                            {review.storeName ?? review.storeId}
+                          </p>
+                          <p className="mt-0.5 text-xs text-light-secondary-text">
+                            {review.bagName ?? "Surprise bag"}
+                          </p>
+                        </td>
+                        <td className="p-3">
+                          <p className="font-medium text-gray-900">
+                            {review.buyerName}
+                          </p>
+                        </td>
+                        <td className="p-3">
+                          <StatusBadge tone={ratingTone(review.ratingScore)}>
+                            ★ {review.ratingScore}/5
+                          </StatusBadge>
+                        </td>
+                        <td className="max-w-md p-3">
+                          <p className="line-clamp-2 text-gray-800">
+                            {review.comment?.trim() || "No written comment."}
+                          </p>
+                          {review.storeReply && (
+                            <p className="mt-1 line-clamp-1 text-xs text-light-secondary-text">
+                              Seller reply: {review.storeReply}
+                            </p>
+                          )}
+                        </td>
+                        <td className="whitespace-nowrap p-3 text-light-secondary-text">
+                          {formatDate(review.createdAt)}
+                        </td>
+                        <td className="p-3 pr-5 text-right">
+                          <div className="inline-flex items-center gap-1">
+                            <button
+                              type="button"
+                              onClick={() => setInspected(review)}
+                              className="h-8 rounded-lg px-2.5 font-semibold text-primary hover:bg-primary-lighter"
+                            >
+                              Inspect
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setPendingAction({ kind: "dismiss", review })
+                              }
+                              className="h-8 rounded-lg px-2.5 font-semibold text-gray-700 hover:bg-gray-100"
+                            >
+                              Dismiss
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setPendingAction({ kind: "delete", review })
+                              }
+                              className="h-8 rounded-lg px-2.5 font-semibold text-error-dark hover:bg-error-alpha-16"
+                            >
+                              Delete
+                            </button>
+                          </div>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+              <div className="flex justify-end gap-2 border-t border-gray-500/20 p-4 sm:px-6">
+                <button
+                  type="button"
+                  aria-label="Previous page"
+                  disabled={page <= 1}
+                  onClick={() => setPage((current) => Math.max(1, current - 1))}
+                  className="size-8 rounded-full hover:bg-gray-100 disabled:opacity-40"
+                >
+                  ‹
+                </button>
+                <span className="px-2 text-sm font-semibold leading-8">
+                  Page {page} of {totalPages}
+                </span>
+                <button
+                  type="button"
+                  aria-label="Next page"
+                  disabled={page >= totalPages}
+                  onClick={() =>
+                    setPage((current) => Math.min(totalPages, current + 1))
+                  }
+                  className="size-8 rounded-full hover:bg-gray-100 disabled:opacity-40"
+                >
+                  ›
+                </button>
+              </div>
+            </>
+          ) : (
+            <div className="px-4 py-10 text-center text-sm text-light-secondary-text">
+              No reported reviews waiting for moderation.
+            </div>
+          )}
+        </DashboardCard>
+      </div>
+
+      {inspected && (
+        <DashboardDialog
+          title="Reported review details"
+          onClose={() => setInspected(null)}
+        >
+          <div className="space-y-4 p-5 text-sm sm:p-6">
+            <dl className="grid grid-cols-[110px_1fr] gap-2.5">
+              <dt className="text-light-secondary-text">Store</dt>
+              <dd className="font-semibold">
+                {inspected.storeName ?? inspected.storeId}
+              </dd>
+              <dt className="text-light-secondary-text">Bag</dt>
+              <dd>{inspected.bagName ?? inspected.bagId}</dd>
+              <dt className="text-light-secondary-text">Buyer</dt>
+              <dd>{inspected.buyerName}</dd>
+              <dt className="text-light-secondary-text">Rating</dt>
+              <dd>
+                <StatusBadge tone={ratingTone(inspected.ratingScore)}>
+                  ★ {inspected.ratingScore}/5
+                </StatusBadge>
+              </dd>
+              <dt className="text-light-secondary-text">Created</dt>
+              <dd>{formatDate(inspected.createdAt)}</dd>
+              <dt className="text-light-secondary-text">Order ID</dt>
+              <dd className="break-all font-mono text-xs">
+                {inspected.orderId}
+              </dd>
+            </dl>
+            <div className="rounded-xl bg-gray-50 p-4">
+              <p className="text-xs font-semibold uppercase tracking-wide text-light-secondary-text">
+                Buyer comment
+              </p>
+              <p className="mt-1 whitespace-pre-wrap text-gray-900">
+                {inspected.comment?.trim() || "No written comment."}
+              </p>
+            </div>
+            {inspected.storeReply && (
+              <div className="rounded-xl border border-gray-500/20 p-4">
+                <p className="text-xs font-semibold uppercase tracking-wide text-light-secondary-text">
+                  Seller reply
+                </p>
+                <p className="mt-1 whitespace-pre-wrap text-gray-800">
+                  {inspected.storeReply}
+                </p>
+              </div>
+            )}
+          </div>
+          <footer className="flex flex-wrap justify-end gap-2 border-t border-gray-500/20 px-5 py-4 sm:px-6">
             <DashboardButton
               variant="secondary"
-              onClick={() => setActiveTicketId(null)}
+              onClick={() => setInspected(null)}
             >
               Close
             </DashboardButton>
-            {activeTicket.status === "Resolved" ? (
-              <DashboardButton onClick={() => changeTicketStatus("Open")}>
-                Reopen ticket
-              </DashboardButton>
-            ) : (
-              <DashboardButton onClick={() => changeTicketStatus("Resolved")}>
-                Resolve ticket
-              </DashboardButton>
-            )}
+            <DashboardButton
+              variant="secondary"
+              onClick={() =>
+                setPendingAction({ kind: "dismiss", review: inspected })
+              }
+            >
+              Dismiss report
+            </DashboardButton>
+            <DashboardButton
+              variant="danger"
+              onClick={() =>
+                setPendingAction({ kind: "delete", review: inspected })
+              }
+            >
+              Delete review
+            </DashboardButton>
           </footer>
         </DashboardDialog>
       )}
 
-      {activeReport && (
+      {pendingAction && (
         <DashboardDialog
-          title={`Report #${activeReport.id}`}
-          onClose={() => setActiveReportId(null)}
+          title={
+            pendingAction.kind === "dismiss"
+              ? "Dismiss review report?"
+              : "Delete reported review?"
+          }
+          onClose={() => {
+            if (!submitting) setPendingAction(null);
+          }}
         >
-          <div className="space-y-5 p-5 text-sm sm:p-6">
-            <div className="flex items-center justify-between gap-3">
-              <StatusBadge tone={reportTone(activeReport.status)}>
-                {activeReport.status}
-              </StatusBadge>
-              <span className="text-xs text-light-secondary-text">
-                {activeReport.createdAt}
-              </span>
-            </div>
-            <section>
-              <h3 className="font-bold">Reported {activeReport.targetType.toLowerCase()}</h3>
-              <p className="mt-1 text-base">{activeReport.targetName}</p>
-              <p className="mt-1 text-light-secondary-text">
-                Reported by {activeReport.reporter} · {activeReport.reporterEmail}
+          <div className="space-y-2 p-5 text-sm text-light-secondary-text sm:p-6">
+            {pendingAction.kind === "dismiss" ? (
+              <p>
+                This clears the report flag on{" "}
+                <strong className="text-gray-900">
+                  {pendingAction.review.buyerName}
+                </strong>
+                &apos;s review and keeps it visible on the storefront.
               </p>
-            </section>
-            <section className="rounded-xl bg-gray-100 p-4">
-              <h3 className="font-bold">{activeReport.reason}</h3>
-              <p className="mt-2 leading-6 text-light-secondary-text">
-                {activeReport.details}
-              </p>
-            </section>
-            {activeReport.targetType === "Store" && (
-              <Link className="font-semibold text-primary hover:underline" href="/admin/sellers?tab=stores">
-                Open Seller Management to moderate this store
-              </Link>
-            )}
-            {activeReport.targetType === "User" && (
-              <Link className="font-semibold text-primary hover:underline" href="/admin/buyers">
-                Open Buyer Management to review this user
-              </Link>
-            )}
-            {activeReport.targetType === "Food listing" && (
-              <p className="text-light-secondary-text">
-                Food-listing moderation can be connected when an admin listing screen exists.
+            ) : (
+              <p>
+                This permanently deletes{" "}
+                <strong className="text-gray-900">
+                  {pendingAction.review.buyerName}
+                </strong>
+                &apos;s review and recalculates the store&apos;s rating.
               </p>
             )}
           </div>
-          <footer className="flex flex-wrap justify-end gap-3 border-t border-gray-500/20 p-4 sm:px-6">
-            <DashboardButton variant="secondary" onClick={() => setActiveReportId(null)}>
-              Close
+          <DialogActions
+            onCancel={() => {
+              if (!submitting) setPendingAction(null);
+            }}
+          >
+            <DashboardButton
+              variant={
+                pendingAction.kind === "delete" ? "danger" : "primary"
+              }
+              disabled={submitting}
+              onClick={() => void confirmAction()}
+            >
+              {submitting
+                ? "Processing…"
+                : pendingAction.kind === "dismiss"
+                  ? "Dismiss report"
+                  : "Delete review"}
             </DashboardButton>
-            {activeReport.status === "Open" && (
-              <DashboardButton onClick={() => changeReportStatus("Reviewing")}>
-                Start review
-              </DashboardButton>
-            )}
-            {(activeReport.status === "Open" || activeReport.status === "Reviewing") && (
-              <>
-                <DashboardButton
-                  variant="secondary"
-                  onClick={() => changeReportStatus("Dismissed")}
-                >
-                  Dismiss
-                </DashboardButton>
-                <DashboardButton onClick={() => changeReportStatus("Actioned")}>
-                  Mark actioned
-                </DashboardButton>
-              </>
-            )}
-            {(activeReport.status === "Actioned" ||
-              activeReport.status === "Dismissed") && (
-              <DashboardButton onClick={() => changeReportStatus("Open")}>
-                Reopen report
-              </DashboardButton>
-            )}
-          </footer>
+          </DialogActions>
         </DashboardDialog>
       )}
     </>
