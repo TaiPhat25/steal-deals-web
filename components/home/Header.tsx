@@ -5,7 +5,8 @@ import Image from "next/image";
 import type { MouseEvent } from "react";
 import { usePathname } from "next/navigation";
 import { useAuth } from "@/components/auth/AuthProvider";
-import { cartBagKey, useCart } from "@/components/cart/CartProvider";
+import { useCart } from "@/components/cart/CartProvider";
+import { BAG_FALLBACK_IMAGE, shouldUseUnoptimizedImage } from "@/lib/image-assets";
 import BrandLogo from "@/components/home/BrandLogo";
 import HeaderSearch from "@/components/home/HeaderSearch";
 import {
@@ -23,7 +24,7 @@ export default function Header() {
   const pathname = usePathname();
   const isAuthPage = pathname === "/login" || pathname === "/register";
   const { currentUser, isAuthenticated, logout } = useAuth();
-  const { items: headerCartItems, itemCount: headerCartCount, subtotal: headerCartTotal } = useCart();
+  const { groups: headerCartGroups, itemCount: headerCartCount, subtotal: headerCartTotal } = useCart();
 
   const isNavItemActive = (item: "home" | "products" | "stores" | "about" | "contact") => {
     switch (item) {
@@ -1021,31 +1022,37 @@ export default function Header() {
 
                 <div className="dropdown-menu dropdown-menu-right store-cart-dropdown-menu">
                   <div className="dropdown-cart-products">
-                    {headerCartItems.map(({ bag, quantity }) => (
-                      <div className="product mb-0 rounded-0 w-100" key={cartBagKey(bag)}>
+                    {headerCartGroups.flatMap((group) => group.items.map((line) => (
+                      <div className="product mb-0 rounded-0 w-100" key={`${group.storeId}:${line.bagId}`}>
                         <div className="product-cart-details">
                           <h4 className="product-title overflow-hidden letter-spacing-normal">
-                            <Link href={`/product?bag=${encodeURIComponent(cartBagKey(bag))}`}>
-                              {bag.name}
+                            <Link href={`/product?bag=${encodeURIComponent(line.bagId)}`}>
+                              {line.bagNameSnapshot}
                             </Link>
                           </h4>
 
                           <span className="cart-product-info">
-                            <span className="cart-product-qty store-cart-product-quantity">{quantity}x</span>{" "}
-                            {formatHeaderPrice(bag.salePrice)}
+                            <span className="cart-product-qty store-cart-product-quantity">{line.quantity}x</span>{" "}
+                            {formatHeaderPrice(line.unitPriceSnapshot)}
                           </span>
                         </div>
 
                         <figure className="product-image-container">
                           <Link
-                            href={`/product?bag=${encodeURIComponent(cartBagKey(bag))}`}
+                            href={`/product?bag=${encodeURIComponent(line.bagId)}`}
                             className="product-image"
                           >
-                            <Image src={bag.imageSrc} width={80} height={80} alt={bag.imageAlt} />
+                            <Image
+                              src={line.imageUrlSnapshot || BAG_FALLBACK_IMAGE}
+                              width={80}
+                              height={80}
+                              alt={line.bagNameSnapshot}
+                              unoptimized={shouldUseUnoptimizedImage(line.imageUrlSnapshot || BAG_FALLBACK_IMAGE)}
+                            />
                           </Link>
                         </figure>
                       </div>
-                    ))}
+                    )))}
                   </div>
 
                   <div className="dropdown-cart-total">

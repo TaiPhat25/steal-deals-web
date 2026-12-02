@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useAuth } from "@/components/auth/AuthProvider";
-import { useRedisCart } from "@/components/cart/useRedisCart";
+import { useCart } from "@/components/cart/CartProvider";
 import { getProfile } from "@/lib/api/account";
 import { checkoutFromCart } from "@/lib/api/order";
 import { BAG_FALLBACK_IMAGE } from "@/lib/image-assets";
@@ -72,7 +72,7 @@ export default function NewCheckoutMain() {
     setError: setCartError,
     refresh,
     updateQuantity,
-  } = useRedisCart();
+  } = useCart();
   const [customerInfo, setCustomerInfo] = useState({
     fullName: currentUser?.name ?? "",
     email: currentUser?.email ?? "",
@@ -232,7 +232,7 @@ export default function NewCheckoutMain() {
       if (result.failures.length > 0) return;
 
       if (orders.length === 1) {
-        router.push(`/checkout/payment-processing?orderId=${encodeURIComponent(orders[0].id)}`);
+        router.push(`/newcheckout/payment-processing?orderId=${encodeURIComponent(orders[0].id)}`);
         return;
       }
 

@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { BAG_FALLBACK_IMAGE } from "@/lib/image-assets";
-import { useRedisCart } from "@/components/cart/useRedisCart";
+import { useCart } from "@/components/cart/CartProvider";
 
 function formatPrice(value: number) {
   return `${value.toLocaleString("en-US")} VND`;
@@ -37,7 +37,7 @@ export default function NewCartMain() {
     error,
     updateQuantity,
     removeItem,
-  } = useRedisCart();
+  } = useCart();
 
   return (
     <main className="main cart-page">
