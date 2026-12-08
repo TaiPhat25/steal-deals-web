@@ -57,7 +57,7 @@ describe("Auth API", () => {
     const response = await login(request);
 
     expect(mocks.apiRequest).toHaveBeenCalledOnce();
-    expect(mocks.apiRequest).toHaveBeenCalledWith("/api/auth/login", {
+    expect(mocks.apiRequest).toHaveBeenCalledWith("/api/identity/auth/login", {
       method: "POST",
       body: request,
     });
@@ -82,7 +82,7 @@ describe("Auth API", () => {
     const response = await register(request);
 
     expect(mocks.apiRequest).toHaveBeenCalledOnce();
-    expect(mocks.apiRequest).toHaveBeenCalledWith("/api/auth/register", {
+    expect(mocks.apiRequest).toHaveBeenCalledWith("/api/identity/auth/register", {
       method: "POST",
       body: request,
     });
@@ -100,7 +100,7 @@ describe("Auth API", () => {
     const response = await refreshAccessToken();
 
     expect(mocks.apiRequest).toHaveBeenCalledOnce();
-    expect(mocks.apiRequest).toHaveBeenCalledWith("/api/auth/refresh", {
+    expect(mocks.apiRequest).toHaveBeenCalledWith("/api/identity/auth/refresh", {
       method: "POST",
     });
     expect(response).toEqual(apiResponse);
@@ -116,7 +116,7 @@ describe("Auth API", () => {
     const response = await logout();
 
     expect(mocks.apiRequest).toHaveBeenCalledOnce();
-    expect(mocks.apiRequest).toHaveBeenCalledWith("/api/auth/logout", {
+    expect(mocks.apiRequest).toHaveBeenCalledWith("/api/identity/auth/logout", {
       method: "POST",
     });
     expect(response).toEqual(apiResponse);
@@ -136,7 +136,7 @@ describe("Auth API", () => {
     const response = await getCurrentUser(accessToken);
 
     expect(mocks.apiRequest).toHaveBeenCalledOnce();
-    expect(mocks.apiRequest).toHaveBeenCalledWith("/api/auth/me", {
+    expect(mocks.apiRequest).toHaveBeenCalledWith("/api/identity/auth/me", {
       method: "GET",
       headers: {
         Authorization: "Bearer access-token",
@@ -159,7 +159,7 @@ describe("Auth API", () => {
     const response = await verifyEmail(request);
 
     expect(mocks.apiRequest).toHaveBeenCalledOnce();
-    expect(mocks.apiRequest).toHaveBeenCalledWith("/api/auth/verify-email", {
+    expect(mocks.apiRequest).toHaveBeenCalledWith("/api/identity/auth/verify-email", {
       method: "POST",
       body: request,
     });
@@ -179,7 +179,7 @@ describe("Auth API", () => {
     const response = await resendVerificationOtp(request);
 
     expect(mocks.apiRequest).toHaveBeenCalledOnce();
-    expect(mocks.apiRequest).toHaveBeenCalledWith("/api/auth/resend-otp", {
+    expect(mocks.apiRequest).toHaveBeenCalledWith("/api/identity/auth/resend-otp", {
       method: "POST",
       body: request,
     });
@@ -199,7 +199,7 @@ describe("Auth API", () => {
     const response = await requestPasswordReset(request);
 
     expect(mocks.apiRequest).toHaveBeenCalledOnce();
-    expect(mocks.apiRequest).toHaveBeenCalledWith("/api/auth/forgot-password", {
+    expect(mocks.apiRequest).toHaveBeenCalledWith("/api/identity/auth/forgot-password", {
       method: "POST",
       body: request,
     });
@@ -221,7 +221,7 @@ describe("Auth API", () => {
     const response = await resetPassword(request);
 
     expect(mocks.apiRequest).toHaveBeenCalledOnce();
-    expect(mocks.apiRequest).toHaveBeenCalledWith("/api/auth/reset-password", {
+    expect(mocks.apiRequest).toHaveBeenCalledWith("/api/identity/auth/reset-password", {
       method: "POST",
       body: request,
     });

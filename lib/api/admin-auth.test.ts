@@ -45,7 +45,7 @@ describe("Admin Auth API", () => {
     const response = await adminLogin(request);
 
     expect(mocks.apiRequest).toHaveBeenCalledOnce();
-    expect(mocks.apiRequest).toHaveBeenCalledWith("/api/admin-auth/login", {
+    expect(mocks.apiRequest).toHaveBeenCalledWith("/api/identity/admin-auth/login", {
       method: "POST",
       body: request,
     });
@@ -79,7 +79,7 @@ describe("Admin Auth API", () => {
     const response = await refreshAdminAccessToken();
 
     expect(mocks.apiRequest).toHaveBeenCalledOnce();
-    expect(mocks.apiRequest).toHaveBeenCalledWith("/api/admin-auth/refresh", {
+    expect(mocks.apiRequest).toHaveBeenCalledWith("/api/identity/admin-auth/refresh", {
       method: "POST",
     });
     expect(response).toEqual(apiResponse);
@@ -96,7 +96,7 @@ describe("Admin Auth API", () => {
 
     await expect(refreshAdminAccessToken()).rejects.toBe(apiError);
     expect(mocks.apiRequest).toHaveBeenCalledOnce();
-    expect(mocks.apiRequest).toHaveBeenCalledWith("/api/admin-auth/refresh", {
+    expect(mocks.apiRequest).toHaveBeenCalledWith("/api/identity/admin-auth/refresh", {
       method: "POST",
     });
   });
@@ -111,7 +111,7 @@ describe("Admin Auth API", () => {
     const response = await adminLogout();
 
     expect(mocks.apiRequest).toHaveBeenCalledOnce();
-    expect(mocks.apiRequest).toHaveBeenCalledWith("/api/admin-auth/logout", {
+    expect(mocks.apiRequest).toHaveBeenCalledWith("/api/identity/admin-auth/logout", {
       method: "POST",
     });
     expect(response).toEqual(apiResponse);
@@ -127,7 +127,7 @@ describe("Admin Auth API", () => {
     await expect(adminLogout()).rejects.toBe(apiError);
 
     expect(mocks.apiRequest).toHaveBeenCalledOnce();
-    expect(mocks.apiRequest).toHaveBeenCalledWith("/api/admin-auth/logout", {
+    expect(mocks.apiRequest).toHaveBeenCalledWith("/api/identity/admin-auth/logout", {
       method: "POST",
     });
   });
@@ -143,7 +143,7 @@ describe("Admin Auth API", () => {
     await getCurrentAdmin("admin-access-token");
 
     expect(mocks.apiRequest).toHaveBeenCalledOnce();
-    expect(mocks.apiRequest).toHaveBeenCalledWith("/api/admin-auth/me", {
+    expect(mocks.apiRequest).toHaveBeenCalledWith("/api/identity/admin-auth/me", {
       method: "GET",
       headers: {
         Authorization: "Bearer admin-access-token",
