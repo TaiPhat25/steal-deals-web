@@ -5,6 +5,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { useCart } from "@/components/cart/CartProvider";
 import AddToCartDialog from "@/components/cart/AddToCartDialog";
+import { useToast } from "@/components/notifications/ToastProvider";
 import { shouldUseUnoptimizedImage } from "@/lib/image-assets";
 
 export type SurpriseBag = {
@@ -45,14 +46,24 @@ function SurpriseBagCard({
   imageSizes?: string;
 }) {
   const { addItem } = useCart();
+  const { showToast } = useToast();
   const [isAdded, setIsAdded] = useState(false);
+  const [isAdding, setIsAdding] = useState(false);
   const productKey = bag.backendId ?? bag.slug;
   const productHref = `/product?bag=${encodeURIComponent(productKey)}`;
   const categoryHref = `/products?category=${encodeURIComponent(bag.category)}`;
 
-  function handleAddToCart() {
-    addItem(bag, 1);
-    setIsAdded(true);
+  async function handleAddToCart() {
+    if (isAdding) return;
+    setIsAdding(true);
+    try {
+      await addItem(bag, 1);
+      setIsAdded(true);
+    } catch (error) {
+      showToast(error instanceof Error ? error.message : "Unable to add this bag.", "error");
+    } finally {
+      setIsAdding(false);
+    }
   }
 
   return (
@@ -121,9 +132,10 @@ function SurpriseBagCard({
           <button
             type="button"
             onClick={handleAddToCart}
+            disabled={isAdding || bag.remainingQuantity < 1}
             className="btn btn-primary"
           >
-            Add to Cart
+            {isAdding ? "Adding..." : "Add to Cart"}
           </button>
         </div>
         {/* Wishlist is intentionally disabled for near-expiry surprise bags. */}

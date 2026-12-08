@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import { useCart } from "@/components/cart/CartProvider";
 import AddToCartDialog from "@/components/cart/AddToCartDialog";
+import { useToast } from "@/components/notifications/ToastProvider";
 import DragScrollRow from "@/components/home/DragScrollRow";
 import { BRAND_NAME } from "@/lib/brand";
 import { listBagReviews } from "@/lib/api/store";
@@ -112,7 +113,9 @@ export default function ProductMain({
   storeProfile: StoreProfileResponse | null;
 }) {
   const { addItem } = useCart();
+  const { showToast } = useToast();
   const [quantity, setQuantity] = useState(1);
+  const [isAdding, setIsAdding] = useState(false);
   const [activeTab, setActiveTab] = useState<"pickup" | "reviews">("pickup");
   const [reviews, setReviews] = useState<StoreReviewResponse[]>([]);
   const [reviewsLoading, setReviewsLoading] = useState(() => Boolean(bag.backendId));
@@ -195,9 +198,17 @@ export default function ProductMain({
     setQuantity(clampQuantity(value, bag.remainingQuantity));
   }
 
-  function addToCart() {
-    addItem(bag, quantity);
-    setIsAdded(true);
+  async function addToCart() {
+    if (isAdding) return;
+    setIsAdding(true);
+    try {
+      await addItem(bag, quantity);
+      setIsAdded(true);
+    } catch (error) {
+      showToast(error instanceof Error ? error.message : "Unable to add this bag.", "error");
+    } finally {
+      setIsAdding(false);
+    }
   }
 
   function handleTabKeyDown(event: KeyboardEvent<HTMLButtonElement>) {
@@ -366,9 +377,10 @@ export default function ProductMain({
                       <button
                         type="button"
                         onClick={addToCart}
+                        disabled={isAdding}
                         className="btn-outline-primary-2 btn-product btn-cart product-detail-page__cart"
                       >
-                        <span>Add to cart</span>
+                        <span>{isAdding ? "Adding..." : "Add to cart"}</span>
                       </button>
                     ) : (
                       <span

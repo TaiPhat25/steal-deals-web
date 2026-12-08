@@ -46,7 +46,7 @@ function CreatedOrders({ orders }: { orders: OrderResponse[] }) {
       <p>Choose an order to pay.</p>
       <div>
         {orders.map((order) => (
-          <Link key={order.id} href={`/checkout/payment-processing?orderId=${encodeURIComponent(order.id)}`}>
+          <Link key={order.id} href={`/newcheckout/payment-processing?orderId=${encodeURIComponent(order.id)}`}>
             Pay for {order.storeNameSnapshot} &middot; #{order.id.slice(0, 8)}
           </Link>
         ))}

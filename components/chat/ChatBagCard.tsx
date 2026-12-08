@@ -1,9 +1,11 @@
 "use client";
 
+import { useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCart } from "@/components/cart/CartProvider";
+import { useToast } from "@/components/notifications/ToastProvider";
 import { toListingBag } from "@/components/products/product-listing-data";
 import type { SurpriseBagResponse } from "@/lib/api/dashboard-types";
 import {
@@ -36,6 +38,8 @@ function formatTimeWindow(startIso: string, endIso: string): string {
 export default function ChatBagCard({ bag }: { bag: SurpriseBagResponse }) {
   const router = useRouter();
   const { addItem } = useCart();
+  const { showToast } = useToast();
+  const [isAdding, setIsAdding] = useState(false);
 
   const imageSrc = bag.imageUrl || BAG_FALLBACK_IMAGE;
   const productHref = `/product?bag=${encodeURIComponent(bag.id)}`;
@@ -46,10 +50,18 @@ export default function ChatBagCard({ bag }: { bag: SurpriseBagResponse }) {
       : 0;
   const pickupTime = formatTimeWindow(bag.pickupStartTime, bag.pickupEndTime);
 
-  const handleAddToCart = () => {
+  const handleAddToCart = async () => {
+    if (isAdding) return;
+    setIsAdding(true);
     const listingBag = toListingBag(bag);
-    addItem(listingBag, 1);
-    router.push("/newcart");
+    try {
+      await addItem(listingBag, 1);
+      router.push("/newcart");
+    } catch (error) {
+      showToast(error instanceof Error ? error.message : "Unable to add this bag.", "error");
+    } finally {
+      setIsAdding(false);
+    }
   };
 
   return (
@@ -105,9 +117,10 @@ export default function ChatBagCard({ bag }: { bag: SurpriseBagResponse }) {
           <button
             type="button"
             onClick={handleAddToCart}
+            disabled={isAdding}
             className="btn btn-primary btn-sm w-100 text-center"
           >
-            Add to Cart
+            {isAdding ? "Adding..." : "Add to Cart"}
           </button>
         </div>
       </div>
