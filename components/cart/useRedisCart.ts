@@ -71,7 +71,10 @@ export function useRedisCart() {
   const [error, setError] = useState("");
   const refreshId = useRef(0);
   const activeToken = useRef(accessToken);
-  activeToken.current = accessToken;
+
+  useEffect(() => {
+    activeToken.current = accessToken;
+  }, [accessToken]);
 
   const refresh = useCallback(async () => {
     const requestId = ++refreshId.current;
