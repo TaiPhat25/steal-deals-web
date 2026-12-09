@@ -11,6 +11,10 @@ vi.mock("@/components/cart/CartProvider", () => ({
   useCart: () => ({ addItem: vi.fn() }),
 }));
 
+vi.mock("@/components/notifications/ToastProvider", () => ({
+  useToast: () => ({ showToast: vi.fn() }),
+}));
+
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ push: vi.fn() }),
 }));
