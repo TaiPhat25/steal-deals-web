@@ -1,6 +1,9 @@
 name: Frontend CI
 
 on:
+  pull_request:
+    branches:
+      - main
   push:
     branches:
       - main
@@ -21,6 +24,9 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       has_source: ${{ steps.matrix.outputs.has_source }}
+      run_frontend: ${{ steps.matrix.outputs.run_frontend }}
+      run_tests: ${{ steps.matrix.outputs.run_tests }}
+      run_build: ${{ steps.matrix.outputs.run_build }}
       frontend_image_changed: ${{ steps.matrix.outputs.frontend_image_changed }}
       compose_changed: ${{ steps.matrix.outputs.compose_changed }}
       nginx_changed: ${{ steps.matrix.outputs.nginx_changed }}
@@ -39,6 +45,21 @@ jobs:
               - '!docker-compose.yml'
               - '!nginx.conf'
               - '!.github/**'
+              - '!docs/**'
+              - '!**/*.md'
+              - '!**/*.test.ts'
+              - '!**/*.test.tsx'
+              - '!**/*.test.mjs'
+              - '!test/**'
+              - '!vitest.config.mts'
+            frontend_tests:
+              - '**/*.test.ts'
+              - '**/*.test.tsx'
+              - '**/*.test.mjs'
+              - 'test/**'
+              - 'vitest.config.mts'
+            ci_workflow:
+              - '.github/workflows/ci.yml'
             compose:
               - 'docker-compose.yml'
             nginx:
@@ -48,6 +69,8 @@ jobs:
         id: matrix
         env:
           FRONTEND_SOURCE_CHANGED: ${{ steps.filter.outputs.frontend_source }}
+          FRONTEND_TESTS_CHANGED: ${{ steps.filter.outputs.frontend_tests }}
+          CI_WORKFLOW_CHANGED: ${{ steps.filter.outputs.ci_workflow }}
           COMPOSE_CHANGED: ${{ steps.filter.outputs.compose }}
           NGINX_CHANGED: ${{ steps.filter.outputs.nginx }}
           FULL_BUILD: ${{ inputs.full_build == true }}
@@ -60,6 +83,17 @@ jobs:
           fi
 
           has_source="$frontend_image_changed"
+          run_build="$frontend_image_changed"
+
+          run_tests=false
+          if [[ "$frontend_image_changed" == "true" || "$FRONTEND_TESTS_CHANGED" == "true" || "$CI_WORKFLOW_CHANGED" == "true" ]]; then
+            run_tests=true
+          fi
+
+          run_frontend=false
+          if [[ "$run_tests" == "true" || "$run_build" == "true" ]]; then
+            run_frontend=true
+          fi
 
           jq -n \
             --arg sha "$GITHUB_SHA" \
@@ -75,6 +109,9 @@ jobs:
             }' > deployment-manifest.json
 
           echo "has_source=$has_source" >> "$GITHUB_OUTPUT"
+          echo "run_frontend=$run_frontend" >> "$GITHUB_OUTPUT"
+          echo "run_tests=$run_tests" >> "$GITHUB_OUTPUT"
+          echo "run_build=$run_build" >> "$GITHUB_OUTPUT"
           echo "frontend_image_changed=$frontend_image_changed" >> "$GITHUB_OUTPUT"
           echo "compose_changed=$COMPOSE_CHANGED" >> "$GITHUB_OUTPUT"
           echo "nginx_changed=$NGINX_CHANGED" >> "$GITHUB_OUTPUT"
@@ -91,6 +128,7 @@ jobs:
             config --quiet
 
       - name: Upload deployment manifest
+        if: github.event_name != 'pull_request'
         uses: actions/upload-artifact@v4
         with:
           name: frontend-deployment-${{ github.sha }}
@@ -100,7 +138,7 @@ jobs:
   frontend:
     name: Lint, test, and build frontend
     needs: detect
-    if: needs.detect.outputs.has_source == 'true'
+    if: needs.detect.outputs.run_frontend == 'true'
     runs-on: ubuntu-latest
 
     steps:
@@ -110,7 +148,7 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 24
           cache: npm
           cache-dependency-path: package-lock.json
 
@@ -120,7 +158,20 @@ jobs:
       - name: Lint
         run: npm run lint
 
+      - name: Run Vitest suite
+        if: needs.detect.outputs.run_tests == 'true'
+        run: npm run test:run
+
+      - name: Run Node API and helper tests
+        if: needs.detect.outputs.run_tests == 'true'
+        run: |
+          set -euo pipefail
+          node lib/api/client.test.mjs
+          node lib/api/store.test.mjs
+          node lib/seller-dashboard.test.mjs
+
       - name: Build Next.js application
+        if: needs.detect.outputs.run_build == 'true'
         run: npm run build
 
   docker:
@@ -130,6 +181,7 @@ jobs:
       - frontend
     if: >-
       always() &&
+      github.event_name != 'pull_request' &&
       needs.detect.outputs.frontend_image_changed == 'true' &&
       (needs.frontend.result == 'success' || needs.frontend.result == 'skipped')
     runs-on: ubuntu-latest

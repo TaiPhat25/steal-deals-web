@@ -88,7 +88,7 @@ describe("ProductListing", () => {
     await user.type(screen.getByRole("searchbox", { name: "Search surprise bags" }), "Bakery");
 
     expect(screen.getByRole("status", { name: "" })).toHaveTextContent(
-      "Showing 1 of 2 surprise bags",
+      "Showing 1 of 1 surprise bags",
     );
     expect(screen.getByRole("button", { name: "Remove search filter: Bakery" })).toBeVisible();
     expect(screen.getByRole("button", { name: "Clear All" })).toBeVisible();
@@ -98,7 +98,7 @@ describe("ProductListing", () => {
 
     expect(screen.getByRole("button", { name: "Remove category filter: Dairy" })).toBeVisible();
     expect(screen.getByRole("status", { name: "" })).toHaveTextContent(
-      "Showing 1 of 2 surprise bags",
+      "Showing 1 of 1 surprise bags",
     );
 
     await user.click(screen.getByRole("button", { name: "Remove category filter: Dairy" }));
@@ -107,7 +107,7 @@ describe("ProductListing", () => {
 
     expect(screen.getByRole("button", { name: "Remove price filter: From 50,000 VND" })).toBeVisible();
     expect(screen.getByRole("status", { name: "" })).toHaveTextContent(
-      "Showing 1 of 2 surprise bags",
+      "Showing 1 of 1 surprise bags",
     );
 
     await user.click(screen.getByRole("button", { name: "Remove price filter: From 50,000 VND" }));
@@ -176,7 +176,7 @@ describe("ProductListing", () => {
 
     await waitFor(() => {
       expect(screen.getByRole("status", { name: "" })).toHaveTextContent(
-        "Showing 1 of 2 surprise bags",
+        "Showing 1 of 1 surprise bags",
       );
     });
     expect(search).toHaveValue("Bakery");

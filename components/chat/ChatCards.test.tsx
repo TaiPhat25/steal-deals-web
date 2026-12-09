@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import ChatBagCard from "./ChatBagCard";
 import ChatStoreCard from "./ChatStoreCard";
@@ -9,10 +9,17 @@ import type {
 
 const mockAddItem = vi.fn();
 const mockPush = vi.fn();
+const mockShowToast = vi.fn();
 
 vi.mock("@/components/cart/CartProvider", () => ({
   useCart: () => ({
     addItem: mockAddItem,
+  }),
+}));
+
+vi.mock("@/components/notifications/ToastProvider", () => ({
+  useToast: () => ({
+    showToast: mockShowToast,
   }),
 }));
 
@@ -55,14 +62,16 @@ describe("ChatCards", () => {
       expect(screen.getByText(/1\.5 km/)).toBeInTheDocument();
     });
 
-    it("calls addItem and navigates to /newcart when Add to Cart is clicked", () => {
+    it("calls addItem and navigates to /newcart when Add to Cart is clicked", async () => {
       render(<ChatBagCard bag={mockBag} />);
 
       const addButton = screen.getByRole("button", { name: /add to cart/i });
       fireEvent.click(addButton);
 
       expect(mockAddItem).toHaveBeenCalledOnce();
-      expect(mockPush).toHaveBeenCalledWith("/newcart");
+      await waitFor(() => {
+        expect(mockPush).toHaveBeenCalledWith("/newcart");
+      });
     });
 
     it("gracefully renders fallback image when imageUrl is null", () => {

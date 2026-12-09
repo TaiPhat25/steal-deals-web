@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import SignInForm from "./SignInForm";
@@ -219,6 +219,9 @@ describe("SignInForm", () => {
     const signInButton = screen.getByRole("button", { name: "SIGN IN" });
 
     await user.click(signInButton);
+    await waitFor(() => {
+      expect(emailInput).toHaveFocus();
+    });
     await user.type(emailInput, "test@example.com");
 
     expect(
