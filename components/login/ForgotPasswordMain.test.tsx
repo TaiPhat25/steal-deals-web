@@ -29,6 +29,12 @@ function renderForgotPasswordMain() {
   render(<ForgotPasswordMain />);
 }
 
+async function flushAnimationFrame() {
+  await new Promise<void>((resolve) => {
+    window.requestAnimationFrame(() => resolve());
+  });
+}
+
 describe("ForgotPasswordMain", () => {
   beforeEach(() => {
     mocks.requestPasswordReset.mockReset();
@@ -154,9 +160,11 @@ describe("ForgotPasswordMain", () => {
       name: "RESET PASSWORD",
     });
 
+    await flushAnimationFrame();
     for (let i = 0; i < 5; i++) {
       await user.type(otpInputs[i], String(i + 1));
     }
+    await flushAnimationFrame();
     await user.type(newPasswordInput, "example");
     await user.type(confirmPasswordInput, "example123");
     await user.click(resetPasswordButton);
@@ -205,9 +213,11 @@ describe("ForgotPasswordMain", () => {
       name: "RESET PASSWORD",
     });
 
+    await flushAnimationFrame();
     for (let i = 0; i < 6; i++) {
       await user.type(otpInputs[i], String(i + 1));
     }
+    await flushAnimationFrame();
     await user.type(newPasswordInput, "password123");
     await user.type(confirmPasswordInput, "password123");
     await user.click(resetPasswordButton);
@@ -252,9 +262,11 @@ describe("ForgotPasswordMain", () => {
       name: "RESET PASSWORD",
     });
 
+    await flushAnimationFrame();
     for (let i = 0; i < 6; i++) {
       await user.type(otpInputs[i], String(i + 1));
     }
+    await flushAnimationFrame();
     await user.type(newPasswordInput, "password123");
     await user.type(confirmPasswordInput, "password123");
     await user.click(resetPasswordButton);
@@ -302,9 +314,11 @@ describe("ForgotPasswordMain", () => {
       name: "Use a different email",
     });
 
+    await flushAnimationFrame();
     for (let i = 0; i < 6; i++) {
       await user.type(otpInputs[i], String(i + 1));
     }
+    await flushAnimationFrame();
     await user.type(newPasswordInput, "password123");
     await user.type(confirmPasswordInput, "password123");
     await user.click(resetPasswordButton);
