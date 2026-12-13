@@ -2739,6 +2739,35 @@ a.profile-action-link.text-primary:focus-visible {
 
 .store-cart-dropdown-menu {
   margin-top: -2rem !important;
+  z-index: 1055;
+}
+
+.store-cart-dropdown-menu .dropdown-cart-products {
+  max-height: clamp(12rem, calc(100vh - 26rem), 32rem);
+  overflow-y: auto;
+  overflow-x: hidden;
+  overscroll-behavior: contain;
+  padding-right: 0.6rem;
+  margin-right: -0.6rem;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(0, 0, 0, 0.22) transparent;
+}
+
+.store-cart-dropdown-menu .dropdown-cart-products::-webkit-scrollbar {
+  width: 6px;
+}
+
+.store-cart-dropdown-menu .dropdown-cart-products::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.store-cart-dropdown-menu .dropdown-cart-products::-webkit-scrollbar-thumb {
+  background-color: rgba(0, 0, 0, 0.22);
+  border-radius: 999px;
+}
+
+.store-cart-dropdown-menu .dropdown-cart-products::-webkit-scrollbar-thumb:hover {
+  background-color: rgba(0, 0, 0, 0.36);
 }
 
 .store-cart-dropdown-menu .store-cart-product-quantity {
